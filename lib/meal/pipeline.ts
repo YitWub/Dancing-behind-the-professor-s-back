@@ -30,7 +30,10 @@ export async function runMealDataPipeline(options:PipelineOptions){
   const maximum=options.maxRequests??24,interval=options.intervalMs??1800,lookback=options.lookbackDays??2;
   if(!isIsoDate(base)||[...(options.dates??[]),...(options.extraDates??[])].some(date=>!isIsoDate(date))||!Number.isInteger(maximum)||maximum<1||maximum>100||!Number.isInteger(interval)||interval<1500||!Number.isInteger(lookback)||lookback<0||lookback>7)throw Error('날짜·요청 상한(1~100)·간격(최소 1500ms)·보충 범위(0~7일)를 확인하세요.');
   const facilities=DEFAULT_FACILITY_IDS.filter(fac=>!options.cafeterias||options.cafeterias.includes(fac.cafeteria));if(!facilities.length)throw Error('수집할 식당이 없습니다.');
-  const root=options.observationsDir??observationRoot();if(resolve(root)===resolve(options.storageDir??mealStorageRoot(options.rootDir)))throw Error('관측 저장소와 스냅샷 저장소는 분리해야 합니다.');const release=acquireMealLock(root);if(!release)throw Error('다른 관측 수집이 진행 중입니다.');
+  const root=options.observationsDir??observationRoot();if(resolve(root)===resolve(options.storageDir??mealStorageRoot(options.rootDir)))throw Error('관측 저장소와 스냅샷 저장소는 분리해야 합니다.');let release=acquireMealLock(root);
+  // Crawls in one server overlap (explore tab POST, today's auto-sync, React's dev double effect): wait for the running one, then reuse its fresh observations, instead of failing.
+  for(const until=Date.now()+60_000;!release&&Date.now()<until;release=acquireMealLock(root))await delay(500);
+  if(!release)throw Error('다른 관측 수집이 진행 중입니다.');
   const fetcher=options.fetcher??fetch,pause=options.pause??(ms=>delay(ms));let requests=0,stop=false,policy='',robotsStatus=0;
   const attempted:{date:string;cafeteria:Cafeteria;status:string;menus:number}[]=[],skipped:{date:string;cafeteria:Cafeteria}[]=[],issues:string[]=[],queue:{date:string;facility:typeof facilities[number]}[]=[],queued=new Set<string>();
   const enqueue=(date:string,facility:typeof facilities[number])=>{const key=date+'|'+facility.id;if(!queued.has(key)){queued.add(key);queue.push({date,facility});}};

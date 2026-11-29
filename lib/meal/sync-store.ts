@@ -1,6 +1,6 @@
 /** Server-only persistent snapshots. No reads create directories or start a crawl. */
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync, renameSync, unlinkSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { CrawlResult } from '../types.ts';
 import type { MealPhotoDbRecord } from './store.ts';
@@ -41,9 +41,16 @@ export function publishMealSnapshot(root:string,snapshot:MealSnapshot){
   // Readers see either the entire previous generation or the entire next generation.
   atomicJson(join(root,'current.json'),{generation,sha256:createHash('sha256').update(bytes).digest('hex')});
 }
+/** A lock whose owner process is gone (dev server restarted mid-crawl) would block every later crawl, so it is taken over. */
+function lockOwnerGone(path:string){
+  let pid:unknown;try{pid=jsonFile<{pid?:unknown}>(path)?.pid;}catch{return false;}
+  if(!Number.isInteger(pid))return false;
+  // shortcut: a dead owner's pid reused by another process keeps the lock busy as before; delete sync.lock by hand then.
+  try{process.kill(pid as number,0);return false;}catch(error){return (error as NodeJS.ErrnoException).code==='ESRCH';}
+}
 export function acquireMealLock(root:string):(()=>void)|null{
   mkdirSync(root,{recursive:true});const path=join(root,'sync.lock'),token=randomUUID();let fd:number;
-  try{fd=openSync(path,'wx');}catch(error){if((error as NodeJS.ErrnoException).code==='EEXIST')return null;throw error;}
+  try{fd=openSync(path,'wx');}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;if(!lockOwnerGone(path))return null;rmSync(path,{force:true});return acquireMealLock(root);}
   try{writeFileSync(fd,JSON.stringify({token,pid:process.pid,startedAt:new Date().toISOString()}));}
   catch(error){closeSync(fd);unlinkSync(path);throw error;}
   closeSync(fd);
