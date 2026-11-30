@@ -13,6 +13,9 @@ import { OBSERVATION_USER_AGENT, robotsAllows } from './history-policy.ts';
 import type { ConfirmedMealUnit } from './sync.ts';
 
 export interface PipelineOptions {rootDir:string;baseDate?:string;dates?:string[];extraDates?:string[];cafeterias?:Cafeteria[];lookbackDays?:number;maxRequests?:number;intervalMs?:number;force?:boolean;scheduledSlot?:string;observationsDir?:string;storageDir?:string;now?:Date;fetcher?:typeof fetch;pause?:(ms:number)=>Promise<void>;silent?:boolean}
+const NOTHING_CONFIRMED='정상 관측된 메뉴·명시적 휴무가 없어 이전 저장본 유지: ';
+/** A failed run whose only issue is that the site published nothing for the checked units (weekend, holiday): the stored menus stand. */
+export function nothingNewPublished(error?:string){return !!error?.startsWith(NOTHING_CONFIRMED)&&error.slice(NOTHING_CONFIRMED.length).split('; ').every(issue=>issue.endsWith(': empty-unknown'));}
 export function shiftMealDate(date:string,days:number){const value=new Date(date+'T00:00:00Z');value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);}
 export function reusableObservation(record:ReturnType<typeof readHistoryDay>,date:string,today:string,now:number){
   const day=record?.effective;if(!day)return false;
@@ -27,7 +30,10 @@ export async function runMealDataPipeline(options:PipelineOptions){
   const maximum=options.maxRequests??24,interval=options.intervalMs??1800,lookback=options.lookbackDays??2;
   if(!isIsoDate(base)||[...(options.dates??[]),...(options.extraDates??[])].some(date=>!isIsoDate(date))||!Number.isInteger(maximum)||maximum<1||maximum>100||!Number.isInteger(interval)||interval<1500||!Number.isInteger(lookback)||lookback<0||lookback>7)throw Error('날짜·요청 상한(1~100)·간격(최소 1500ms)·보충 범위(0~7일)를 확인하세요.');
   const facilities=DEFAULT_FACILITY_IDS.filter(fac=>!options.cafeterias||options.cafeterias.includes(fac.cafeteria));if(!facilities.length)throw Error('수집할 식당이 없습니다.');
-  const root=options.observationsDir??observationRoot();if(resolve(root)===resolve(options.storageDir??mealStorageRoot(options.rootDir)))throw Error('관측 저장소와 스냅샷 저장소는 분리해야 합니다.');const release=acquireMealLock(root);if(!release)throw Error('다른 관측 수집이 진행 중입니다.');
+  const root=options.observationsDir??observationRoot();if(resolve(root)===resolve(options.storageDir??mealStorageRoot(options.rootDir)))throw Error('관측 저장소와 스냅샷 저장소는 분리해야 합니다.');let release=acquireMealLock(root);
+  // Crawls in one server overlap (explore tab POST, today's auto-sync, React's dev double effect): wait for the running one, then reuse its fresh observations, instead of failing.
+  for(const until=Date.now()+60_000;!release&&Date.now()<until;release=acquireMealLock(root))await delay(500);
+  if(!release)throw Error('다른 관측 수집이 진행 중입니다.');
   const fetcher=options.fetcher??fetch,pause=options.pause??(ms=>delay(ms));let requests=0,stop=false,policy='',robotsStatus=0;
   const attempted:{date:string;cafeteria:Cafeteria;status:string;menus:number}[]=[],skipped:{date:string;cafeteria:Cafeteria}[]=[],issues:string[]=[],queue:{date:string;facility:typeof facilities[number]}[]=[],queued=new Set<string>();
   const enqueue=(date:string,facility:typeof facilities[number])=>{const key=date+'|'+facility.id;if(!queued.has(key)){queued.add(key);queue.push({date,facility});}};
@@ -63,7 +69,7 @@ export async function runMealDataPipeline(options:PipelineOptions){
           if(!options.dates&&date===base&&day.status!=='parse-error')for(const published of [...new Set(parsed.weeklyItems.map(item=>item.date))].sort())if(published>=base&&published<=shiftMealDate(base,6))enqueue(published,facility);
         }catch(error){const reason=error instanceof Error?error.message:'네트워크 오류';const failed=failedHistoryDay(date,facility.cafeteria,source,observedAt,'network-error',reason,status);saveHistoryDay(root,failed);attempted.push({date,cafeteria:facility.cafeteria,status:'network-error',menus:0});issues.push(date+' '+facility.cafeteria+': '+reason);}
       }
-      if(!confirmedUnits.length){if(attempted.length)throw Error('정상 관측된 메뉴·명시적 휴무가 없어 이전 저장본 유지: '+issues.join('; '));return {source:HOME_URL,items:[],cafeterias:[],confirmedUnits:[],issues:[]};}
+      if(!confirmedUnits.length){if(attempted.length)throw Error(NOTHING_CONFIRMED+issues.join('; '));return {source:HOME_URL,items:[],cafeterias:[],confirmedUnits:[],issues:[]};}
       return {source:HOME_URL,items,cafeterias:[],confirmedUnits,issues,observedDates:[...dates]};
     });
   }finally{
