@@ -1,4 +1,7 @@
 'use client';
+import Link from 'next/link';
+import { courseEntries, TERMS } from '@/lib/dex/course/course';
+import type { CourseEntry } from '@/lib/dex/course/course';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useDexDocument } from '../scaffold/useDexDocument';
@@ -7,8 +10,8 @@ import { kstToday } from '@/lib/datetime';
 import { CollectionArtwork } from '../common/CollectionArtwork';
 import { courseLabel, matchesFaculty, normalizeSearch, professorFaculty, professorSubject, SEMESTERS } from '@/lib/dex/professor/catalog';
 import type { Faculty, ProfessorEntry, CourseExperience, Semester } from '@/lib/dex/professor/catalog';
-import { CollectionFeedback } from '../discovery/CollectionFeedback';
-import type { CollectCommand, CollectResult, Result } from '@/lib/dex/core/types';
+import { CollectionFeedback, DiscoveryReveal } from '../discovery/CollectionFeedback';
+import type { CollectCommand, CollectResult, CollectionEntry, Result } from '@/lib/dex/core/types';
 import './professor.css';
 
 function unwrap<T>(result:Result<T>):T {if(!result.ok)throw new Error(result.error.message);return result.value;}
@@ -25,11 +28,13 @@ function useDraftGuard(dirty:boolean,busy:boolean){
     return()=>{window.removeEventListener('beforeunload',unload);document.removeEventListener('click',click,true);};
   },[dirty,busy]);
 }
-export function ProfessorDex({catalog,checkedOn}:{catalog:Faculty[];checkedOn:string}){
+export function ProfessorDex({catalog,checkedOn,initialProfessor}:{catalog:Faculty[];checkedOn:string;initialProfessor?:string}){
   const {data,loading,error,reload}=useDexDocument();
   const [view,setView]=useState<'mine'|'directory'>('mine');
   const [search,setSearch]=useState(''),[college,setCollege]=useState(''),[limit,setLimit]=useState(24);
   const [selected,setSelected]=useState<Faculty|null>(null),[manual,setManual]=useState(false),[message,setMessage]=useState('');
+  const [showInitial, setShowInitial] = useState(true);
+  const [linkedDiscovery, setLinkedDiscovery] = useState<CollectionEntry>();
   const heading=useRef<HTMLHeadingElement>(null);
   const [discovery,setDiscovery]=useState<CollectResult|null>(null);
   const shown=useRef(new Set<string>());
@@ -40,10 +45,20 @@ export function ProfessorDex({catalog,checkedOn}:{catalog:Faculty[];checkedOn:st
   const available=[...all.values()];
   const colleges=[...new Set(available.map(f=>f.college))].sort((a,b)=>a.localeCompare(b,'ko'));
   const rows=(view==='mine'?entries.map(e=>professorFaculty(e.subject)):[...available].sort((a,b)=>a.name.localeCompare(b.name,'ko'))).filter(f=>matchesFaculty(f,search,college));
-  const selectedEntry=selected?saved.get(selected.id):undefined;
-  function open(faculty:Faculty|null){setSelected(faculty);setManual(!faculty);setMessage('');}
-  function close(){setSelected(null);setManual(false);requestAnimationFrame(()=>heading.current?.focus());}
+  const courses = data ? courseEntries(data) : [];
+  const linkedFaculty = courses.find(course => course.subject.professorLink?.faculty.professorId === initialProfessor)?.subject.professorLink?.faculty;
+  const initialFaculty = initialProfessor ? all.get(initialProfessor) ?? (linkedFaculty && professorFaculty(linkedFaculty)) : undefined;
+  const currentFaculty = selected ?? (showInitial ? initialFaculty : undefined);
+  const selectedEntry = currentFaculty ? saved.get(currentFaculty.id) : undefined;
+  const linked = courses.filter(course => course.subject.professorLink?.cardId);
+  const totalRecords = experiences.length + linked.length;
+  function open(faculty:Faculty|null){setShowInitial(false);setSelected(faculty);setManual(!faculty);setMessage('');}
+  function close(){setShowInitial(false);setSelected(null);setManual(false);requestAnimationFrame(()=>heading.current?.focus());}
   return <div className="professor-dex">
+    {linkedDiscovery?.subject.kind === 'professor' && <DiscoveryReveal title="새로운 교수님 카드 발견!"
+      itemName={linkedDiscovery.subject.displayName + ' 교수님'} onDismiss={() => setLinkedDiscovery(undefined)}
+      artwork={<CollectionArtwork kind="professor" />} />}
+    {data && initialProfessor && showInitial && !currentFaculty && <p role="status">이 교수님을 찾을 수 없어요.</p>}
     {discovery?<CollectionFeedback result={{ok:true,value:discovery}} itemName={discovery.entry.subject.kind==='professor'?`${discovery.entry.subject.displayName} 교수님`:''} title="새로운 교수님 카드 발견!" onDismiss={()=>setDiscovery(null)} detailHref="/dex/professor" artwork={<ProfessorDiscoveryFace result={discovery}/>}>
       <p>수업에서 만난 교수님이 나의 도감에 등록되었어요.</p>
     </CollectionFeedback>:null}
@@ -51,7 +66,7 @@ export function ProfessorDex({catalog,checkedOn}:{catalog:Faculty[];checkedOn:st
       <div><span className="dex-eyebrow">PEOPLE WHO TAUGHT ME</span><h2 ref={heading} tabIndex={-1}>수업으로 만난,<br/><em>나의 교수도감.</em></h2><p>한 과목의 배움이 한 장의 카드로.<br/>직접 수강한 수업과 교수님을 함께 기억해요.</p></div>
       <div className="professor-hero-art"><CollectionArtwork kind="professor"/><span>MY CAMPUS FACULTY ARCHIVE</span></div>
     </section>
-    <div className="professor-stats" aria-label="나의 교수도감 현황"><div><strong>{data?entries.length:'—'}</strong><span>수강한 교수님</span></div><div><strong>{data?experiences.length:'—'}</strong><span>남긴 수업 기록</span></div><div><strong>{catalog.length}</strong><span>공식 페이지 확인 명단</span></div></div>
+    <div className="professor-stats" aria-label="나의 교수도감 현황"><div><strong>{data?entries.length:'—'}</strong><span>수강한 교수님</span></div><div><strong>{data?totalRecords:'—'}</strong><span>남긴 수업 기록</span></div><div><strong>{catalog.length}</strong><span>공식 페이지 확인 명단</span></div></div>
     <p className="dex-small dex-muted">수강 등록은 직접 확인하는 기록이에요. LMS 수강 내역과 자동 연동되지 않으며, 교수님에 대한 등급이나 순위는 매기지 않아요.</p>
     {loading?<p role="status">내 수강 기록을 불러오는 중…</p>:null}
     {error?<p role="alert">{error} <button onClick={()=>void reload()}>다시 읽기</button></p>:null}
@@ -67,29 +82,34 @@ export function ProfessorDex({catalog,checkedOn}:{catalog:Faculty[];checkedOn:st
       {rows.length>0?<p className="dex-small dex-muted">{rows.length}명 표시 · 수강한 교수님은 카드에 도장이 남아요.</p>:null}
       <div className="professor-grid">{rows.slice(0,limit).map((faculty,index)=>{
         const entry=saved.get(faculty.id),courses=entry?experiences.filter(e=>e.entryId===entry.id):[];
+        const linkedCourses = entry ? linked.filter(course => course.subject.professorLink?.cardId === entry.id) : [];
         const latest=[...courses].sort((a,b)=>b.academicYear-a.academicYear||['winter','2','summer','1'].indexOf(a.semester)-['winter','2','summer','1'].indexOf(b.semester))[0];
         return <article key={faculty.id} className={`professor-card ${entry?'is-collected':''}`}>
           <div className="professor-card-top"><span>{faculty.college}</span><span className="professor-card-number">{String(index+1).padStart(3,'0')}</span></div>
           <div className="professor-portrait"><CollectionArtwork kind="professor"/>{entry?<span className="professor-stamp">수강 기록</span>:<span className="professor-uncollected">아직 만나지 않은 배움</span>}</div>
-          <div className="professor-card-body"><p>{faculty.department}</p><h3>{faculty.name} <small>교수님</small></h3><p className="professor-course-summary">{latest?<>{latest.courseName}<br/><small>{courseLabel(latest)} · 총 {courses.length}개 수업</small></>:'수업을 수강하면 나의 도감에 등록돼요.'}</p>
+          <div className="professor-card-body"><p>{faculty.department}</p><h3>{faculty.name} <small>교수님</small></h3><p className="professor-course-summary">{latest?<>{latest.courseName}<br/><small>{courseLabel(latest)} · 총 {courses.length + linkedCourses.length}개 수업</small></>:linkedCourses.length ? <>{linkedCourses[0].subject.title}<br/><small>연결된 수업 {linkedCourses.length}개</small></> : '수업을 수강하면 나의 도감에 등록돼요.'}</p>
           <button disabled={!data} onClick={()=>open(faculty)}>{entry?'수강 기록 보기 · 추가':'이 교수님 수업을 들었어요'} <span aria-hidden="true">↗</span></button></div>
         </article>;
       })}</div>
       {rows.length>limit?<button className="professor-more" onClick={()=>setLimit(v=>v+24)}>교수님 더 보기 ({Math.min(limit,rows.length)} / {rows.length})</button>:null}
     </section>
-    {(selected||manual)&&data?<ProfessorPanel key={selected?.id??'manual'} faculty={selected} entry={selectedEntry} records={experiences.filter(e=>e.entryId===selectedEntry?.id)} ownerId={data.profile.ownerId} onClose={close} onChanged={reload} onSaved={(name,result)=>{
+    {(currentFaculty||manual)&&data?<ProfessorPanel key={currentFaculty?.id??'manual'} faculty={currentFaculty??null} courses={courses} onLinked={card=>{close();setMessage('강의도감 수강 기록을 연결했어요.');if(card)setLinkedDiscovery(card);}} entry={selectedEntry} records={experiences.filter(e=>e.entryId===selectedEntry?.id)} ownerId={data.profile.ownerId} onClose={close} onChanged={reload} onSaved={(name,result)=>{
       close();setMessage(`${name} 교수님의 수강 기록을 저장했어요.`);
       setView('mine');setSearch('');setCollege('');setLimit(24);
-      if(result&&!result.replayed&&!shown.current.has(result.experience.id)){
+      if(result&&result.outcome==='new-entry'&&!result.replayed&&!shown.current.has(result.experience.id)){
         shown.current.add(result.experience.id);setDiscovery(result);
       }
     }}/>:null}
   </div>;
 }
-function ProfessorPanel({faculty,entry,records,ownerId,onClose,onChanged,onSaved}:{faculty:Faculty|null;entry?:ProfessorEntry;records:CourseExperience[];ownerId:string;onClose:()=>void;onChanged:()=>Promise<void>;onSaved:(name:string,result?:CollectResult)=>void}){
+function ProfessorPanel({faculty,entry,records,courses,onLinked,ownerId,onClose,onChanged,onSaved}:{faculty:Faculty|null;entry?:ProfessorEntry;records:CourseExperience[];courses:CourseEntry[];onLinked:(card?:CollectionEntry)=>void;ownerId:string;onClose:()=>void;onChanged:()=>Promise<void>;onSaved:(name:string,result?:CollectResult)=>void}){
   const [name,setName]=useState(''),[department,setDepartment]=useState(''),[college,setCollege]=useState('');
   const [course,setCourse]=useState(''),[year,setYear]=useState(Number(kstToday().slice(0,4))),[semester,setSemester]=useState<Semester>(Number(kstToday().slice(5,7))>=7?'2':'1');
   const [note,setNote]=useState(''),[confirmed,setConfirmed]=useState(false),[editing,setEditing]=useState<CourseExperience|null>(null);
+  const [courseId, setCourseId] = useState('');
+  const linkedCourses = entry ? courses.filter(course => course.subject.professorLink?.cardId === entry.id) : [];
+  const linkable = faculty ? courses.filter(course => course.subject.status !== 'planned' && !course.subject.professorLink?.cardId &&
+    (!course.subject.professorLink || course.subject.professorLink.faculty.professorId === faculty.id)) : [];
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const active=useRef(false),dialog=useRef<HTMLDialogElement>(null),pending=useRef<{key:string;command:CollectCommand}|null>(null);
   const dirty=!!(name||department||college||course||note||confirmed||editing);
@@ -116,6 +136,18 @@ function ProfessorPanel({faculty,entry,records,ownerId,onClose,onChanged,onSaved
       const result=unwrap(await repo.collect(pending.current.command));await onChanged();onSaved(chosen.name,result);
     });
   }
+  async function connect() {
+    const chosen = linkable.find(item => item.id === courseId);
+    if (!chosen || !faculty) return;
+    await action(async () => {
+      const result = unwrap(await getBrowserRepository().updateCourseEnrollment(ownerId, chosen.id, chosen.revision, {
+        ...chosen.subject, professor: faculty.name,
+        professorLink: { faculty: professorSubject(faculty), ...(entry && { cardId: entry.id }) },
+      }, !entry));
+      await onChanged();
+      onLinked(result.newProfessor);
+    });
+  }
   function edit(record:CourseExperience){
     if(dirty&&!window.confirm('현재 입력을 바꾸고 이 기록을 수정할까요?'))return;
     setEditing(record);setCourse(record.courseName);setYear(record.academicYear);setSemester(record.semester);setNote(record.note);setConfirmed(true);setError('');
@@ -124,6 +156,22 @@ function ProfessorPanel({faculty,entry,records,ownerId,onClose,onChanged,onSaved
   return <dialog ref={dialog} className="professor-dialog" aria-labelledby="professor-panel-title" onCancel={e=>{e.preventDefault();dismiss();}}>
     <div className="professor-dialog-heading"><div><span className="dex-eyebrow">MY LEARNING RECORD</span><h2 id="professor-panel-title">{faculty?`${faculty.name} 교수님`:'명단에 없는 교수님 등록'}</h2></div><button type="button" disabled={busy} onClick={dismiss} aria-label="수강 기록 창 닫기">✕</button></div>
     {faculty?<p className="dex-muted">{faculty.college} · {faculty.department}{faculty.sourceUrl?<> · <a href={faculty.sourceUrl} target="_blank" rel="noreferrer">공식 소개 ↗</a></>:null}</p>:<p className="dex-muted">강사·겸임교원도 직접 수강한 수업이 있으면 기록할 수 있어요. 직접 입력한 정보는 공식 명단으로 표시하지 않아요.</p>}
+    {faculty && (linkedCourses.length > 0 || linkable.length > 0) && <section className="professor-records">
+      {linkedCourses.length > 0 && <>
+        <h3>연결된 강의</h3>
+        <ul>{linkedCourses.map(course => <li key={course.id}>
+          <Link href={'/dex/course?entry=' + encodeURIComponent(course.id)}>{course.subject.title} · {course.subject.year}년 {TERMS[course.subject.term]} ↗</Link>
+        </li>)}</ul>
+      </>}
+      {linkable.length > 0 && <details className="space-y-2">
+        <summary className="dex-back cursor-pointer">{linkedCourses.length ? '다른 강의 연결하기' : '강의도감에서 강의 연결하기'}</summary>
+        <label>연결할 강의<select value={courseId} disabled={busy || dirty} onChange={event => setCourseId(event.target.value)}>
+          <option value="">강의를 선택해 주세요</option>
+          {linkable.map(course => <option key={course.id} value={course.id}>{course.subject.title} · {course.subject.year}년 {TERMS[course.subject.term]}{course.subject.code && ' · ' + course.subject.code}{course.subject.professor && ' · 현재 교수명 ' + course.subject.professor}</option>)}
+        </select></label>
+        <button type="button" className="dex-button" disabled={busy || dirty || !courseId} onClick={() => void connect()}>수강 기록 연결</button>
+      </details>}
+    </section>}
     <form onSubmit={e=>void save(e)}><fieldset disabled={busy}>
       {!faculty?<div className="professor-form-grid"><label>교수님 이름<input autoFocus required maxLength={80} value={name} onChange={e=>setName(e.target.value)} /></label><label>단과대학 <small>선택</small><input maxLength={80} value={college} onChange={e=>setCollege(e.target.value)} placeholder="예: 소프트웨어융합대학"/></label><label>학과 <small>선택</small><input maxLength={80} value={department} onChange={e=>setDepartment(e.target.value)} placeholder="예: 인공지능학과"/></label></div>:null}
       <h3>{editing?'수강 기록 수정':entry?'다른 수업도 들었나요?':'어떤 수업을 들었나요?'}</h3>

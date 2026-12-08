@@ -62,6 +62,7 @@ export interface CollectCommand {
   /** 인연/자유 재방문은 명시적인 카드 ID를 전달한다. 이름으로 합치지 않는다. */
   entryId?: Id;
   experience: ExperienceDraft;
+  collectProfessor?: true;
 }
 export interface ResolvedMealSelection {
   dishId: Id;
@@ -99,6 +100,7 @@ export interface DexDocument {
   receipts: CollectionRequestReceipt[];
 }
 export interface CollectResult {
+  newProfessor?: CollectionEntry;
   entry: CollectionEntry;
   experience: Experience;
   outcome: 'new-entry' | 'revisit';
@@ -117,7 +119,7 @@ export type DexErrorCode =
   | 'UNSUPPORTED_SCHEMA' | 'INVALID_BACKUP' | 'IMPORT_CONFLICT';
 export type Result<T> = { ok: true; value: T } | { ok: false; error: { code: DexErrorCode; message: string } };
 export interface BackupEnvelope {
-  format: 'bokak-dex'; schemaVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16; exportedAt: Instant;
+  format: 'bokak-dex'; schemaVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17; exportedAt: Instant;
   containsSensitiveData: true;
   data: DexDocument;
 }
@@ -141,6 +143,7 @@ export interface DexRepository {
   commitMealCollection(command: CollectMealCommand): Promise<Result<CollectMealResult>>;
   listEntries(ownerId: Id, dexId: Id): Promise<Result<CollectionEntry[]>>;
   getEntry(ownerId: Id, entryId: Id): Promise<Result<CollectionEntry>>;
+  updateCourseEnrollment(ownerId: Id, id: Id, revision: number, subject: CourseSubject, collectProfessor: boolean): Promise<Result<{ entry: CollectionEntry; newProfessor?: CollectionEntry }>>;
   updateEntry(ownerId: Id, id: Id, revision: number, patch: { subject?: EntrySubject; collectedOn?: LocalDate }, image?: PreparedImage): Promise<Result<CollectionEntry>>;
   deleteEntry(ownerId: Id, id: Id, revision: number): Promise<Result<void>>;
   listExperiences(ownerId: Id, entryId: Id): Promise<Result<Experience[]>>;

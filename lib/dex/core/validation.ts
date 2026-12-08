@@ -150,7 +150,18 @@ export function subject(value: unknown): asserts value is EntrySubject {
     if(v.characterIntro!==undefined)text(v.characterIntro,300,true);
     if(v.profileAssetId!==undefined)ensure(typeof v.profileAssetId==='string'&&/^img-[a-f0-9]{64}$/.test(v.profileAssetId),'프로필 이미지 참조를 확인해 주세요.');
   } else if (v.kind === 'course') {
-    object(v, ['kind', 'title', 'year', 'term', 'status', 'professor', 'credits', 'category', 'code', 'memo', 'review', 'gradeRecord']);
+    object(v, ['kind', 'title', 'year', 'term', 'status', 'professor', 'credits', 'category', 'code', 'memo', 'review', 'gradeRecord', 'professorLink']);
+    if (v.professorLink !== undefined) {
+      object(v.professorLink, ['faculty', 'cardId']);
+      const faculty = v.professorLink.faculty;
+      ensure(!!faculty && typeof faculty === 'object' && (faculty as ObjectValue).kind === 'professor', '교수 연결 정보를 확인해 주세요.');
+      subject(faculty);
+      ensure(faculty.kind === 'professor' && faculty.displayName === v.professor, '교수 연결 이름이 일치하지 않습니다.');
+      if (v.professorLink.cardId !== undefined) {
+        id(v.professorLink.cardId);
+        ensure(v.status !== 'planned', '수강 예정 강의는 교수 카드에 연결할 수 없습니다.');
+      }
+    }
     if (v.gradeRecord !== undefined) validateCourseGrade(v.gradeRecord);
     if (v.review !== undefined) validateCourseReview(v.review);
     text(v.title, 120);
@@ -206,9 +217,10 @@ function experienceData(v: ObjectValue, saved: boolean) {
   } else { ensure(v.kind === 'custom' || v.kind === 'course', '지원하지 않는 경험입니다.'); object(v, [...fields, ...experienceFields]); }
 }
 export function collectInput(input: unknown): CollectCommand {
-  object(input, ['ownerId', 'dexId', 'requestId', 'subject', 'entryId', 'experience']);
+  object(input, ['ownerId', 'dexId', 'requestId', 'subject', 'entryId', 'experience', 'collectProfessor']);
   id(input.ownerId); id(input.dexId); id(input.requestId); if (input.entryId !== undefined) id(input.entryId);
   subject(input.subject);
+  if (input.collectProfessor !== undefined) ensure(input.collectProfessor === true && input.subject.kind === 'course' && input.subject.status !== 'planned' && !!input.subject.professorLink && !input.entryId, '교수도감 수집 요청을 확인해 주세요.');
   ensure(!!input.experience && typeof input.experience === 'object', '경험 기록이 필요합니다.');
   experienceData(input.experience as ObjectValue, false);
   ensure((input.experience as ObjectValue).kind === input.subject.kind, '카드와 경험의 종류가 다릅니다.');
@@ -262,6 +274,12 @@ export function validateDocument(value: unknown): asserts value is DexDocument {
   for (const entry of d.entries) {
     object(entry, [...base,'ownerId','dexId','subject','firstCollectedAt','collectedOn']); versioned(entry); owner(entry); subject(entry.subject); date(entry.collectedOn); instant(entry.firstCollectedAt); id(entry.dexId);
     ensure(dexes.get(entry.dexId)?.kind === kindFor(entry.subject), '카드의 도감 참조가 올바르지 않습니다.');
+    if (entry.subject.kind === 'course' && entry.subject.professorLink?.cardId) {
+      const link = entry.subject.professorLink;
+      const card = entries.get(link.cardId!);
+      ensure(card?.subject.kind === 'professor' && card.ownerId === entry.ownerId &&
+        card.subject.professorId === link.faculty.professorId, '연결한 교수 카드가 올바르지 않습니다.');
+    }
     if(entry.subject.kind==='professor')professorKeys.push(canonical([entry.ownerId,entry.dexId,entry.subject.professorId]));
     if (entry.subject.kind === 'meal') mealKeys.push(canonical([entry.ownerId, entry.dexId, entry.subject.dishId]));
   }
@@ -294,7 +312,7 @@ export function parseBackup(raw: string): BackupEnvelope {
     object(v, ['format','schemaVersion','exportedAt','containsSensitiveData','data']);
     ensure(v.format === 'bokak-dex', 'BOKAK 내보내기 파일이 아닙니다.');
     ensure(typeof v.schemaVersion === 'number' && Number.isInteger(v.schemaVersion) &&
-      v.schemaVersion >= 1 && v.schemaVersion <= 16, '지원하지 않는 백업 버전입니다.', 'UNSUPPORTED_SCHEMA');
+      v.schemaVersion >= 1 && v.schemaVersion <= 17, '지원하지 않는 백업 버전입니다.', 'UNSUPPORTED_SCHEMA');
     ensure(v.containsSensitiveData === true, '백업 정보가 누락되었습니다.'); instant(v.exportedAt); validateDocument(v.data);
     if(v.schemaVersion===1||v.schemaVersion===2)ensure(v.data.dexes.every(dex=>dex.peopleBoard===undefined),'보드는 v3 백업을 사용해야 합니다.');
     if(v.schemaVersion===3)ensure(v.data.dexes.every(dex=>!dex.peopleBoard||dex.peopleBoard.version===1),'확장 보드는 v4 백업을 사용해야 합니다.');
@@ -310,6 +328,7 @@ export function parseBackup(raw: string): BackupEnvelope {
     if(v.schemaVersion<12)ensure(v.data.entries.every(e=>e.subject.kind!=='course'||e.subject.review===undefined),'강의 평가는 v12 백업이 필요합니다.');
     if(v.schemaVersion<11)ensure(v.data.dexes.every(dex=>dex.kind!=='course'),'강의도감은 v11 백업이 필요합니다.');
     if(v.schemaVersion<10)ensure(v.data.entries.every(e=>!hasPersonDetails(e.subject)),'추가 인연 정보는 v10 백업이 필요합니다.');
+    if (v.schemaVersion < 17) ensure(v.data.entries.every(entry => entry.subject.kind !== 'course' || !entry.subject.professorLink), '강의·교수 연결은 v17 백업이 필요합니다.');
     // Read pre-integration professor backups written as v11. New exports use v16.
     if(v.schemaVersion<11)ensure(v.data.dexes.every(d=>d.kind!=='professor'),'교수도감 백업 버전을 확인해 주세요.');
     normalizeLegacyCards(v.data);

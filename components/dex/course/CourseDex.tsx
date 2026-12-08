@@ -1,5 +1,13 @@
 'use client';
 
+import Link from 'next/link';
+import { CourseProfessorPicker } from './CourseProfessorPicker';
+import { professorFaculty } from '@/lib/dex/professor/catalog';
+import type { Faculty } from '@/lib/dex/professor/catalog';
+import type { CollectionEntry } from '@/lib/dex/core/types';
+import type { CourseProfessorLink } from '@/lib/dex/course/course';
+import { DiscoveryReveal } from '../discovery/CollectionFeedback';
+import { CollectionArtwork } from '../common/CollectionArtwork';
 import './course.css';
 import { CourseGradePanel } from './CourseGradePanel';
 import { CourseSummary } from './CourseSummary';
@@ -19,10 +27,11 @@ import { CATEGORIES, STATUSES, TERMS, courseEntries, saveCourse, similarEnrollme
 import type { CourseEntry, CourseSubject } from '@/lib/dex/course/course';
 import { courseGrade } from '@/lib/dex/game/exp';
 
-export function CourseDex() {
+export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: { catalog: Faculty[]; initialEntryId?: string; initiallyAdding?: boolean }) {
   const { data, loading, error, reload } = useDexDocument();
-  const [selectedId, select] = useState<string>();
-  const [mode, setMode] = useState<'create' | 'edit' | null>(null);
+  const [selectedId, select] = useState(initialEntryId);
+  const [newProfessor, showProfessor] = useState<CollectionEntry>();
+  const [mode, setMode] = useState<'create' | 'edit' | null>(initiallyAdding ? 'create' : null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
@@ -32,12 +41,19 @@ export function CourseDex() {
   const entries = data ? courseEntries(data) : [];
   const progress = courseProgress(entries);
   const selected = entries.find(entry => entry.id === selectedId);
+  const faculty = new Map(catalog.map(item => [item.id, item]));
+  for (const course of entries) if (course.subject.professorLink) {
+    const item = course.subject.professorLink.faculty;
+    if (!faculty.has(item.professorId)) faculty.set(item.professorId, professorFaculty(item));
+  }
+  for (const entry of data?.entries ?? []) if (entry.subject.kind === 'professor') faculty.set(entry.subject.professorId, professorFaculty(entry.subject));
   const detail = useRef<HTMLElement>(null);
   const hps = entries.map(entry => calculateCourseBalance(entry.subject.gradeRecord).hp).filter((hp): hp is number => hp !== null);
   const average = hps.length ? Math.round(hps.reduce((sum, hp) => sum + hp, 0) / hps.length) : null;
+  const visibleEntryId = selected?.id;
   useEffect(() => {
-    if (selectedId && mode === null) detail.current?.focus();
-  }, [selectedId, mode]);
+    if (visibleEntryId && mode === null) detail.current?.focus();
+  }, [visibleEntryId, mode]);
 
   function navigate(id?: string, nextMode: typeof mode = null) {
     editTarget.current = nextMode === 'edit' ? entries.find(entry => entry.id === id) : undefined;
@@ -59,15 +75,21 @@ export function CourseDex() {
       credits: field('credits') ? Number(field('credits')) : undefined,
       category: (field('category') || undefined) as CourseSubject['category'], memo: field('memo') || undefined,
     };
+    const professorLink = field('professorLink');
+    if (professorLink) {
+      subject.professorLink = JSON.parse(professorLink) as CourseProfessorLink;
+      if (subject.status === 'planned') delete subject.professorLink.cardId;
+    }
+    const collect = fields.has('collectProfessor');
     const editing = mode === 'edit' ? editTarget.current : undefined;
     if (mode === 'edit' && !editing) return;
     if (entries.some(e => e.id !== editing?.id && similarEnrollment(e.subject, subject)) &&
         !window.confirm('같은 학기에 이름·교수·코드가 같은 기록이 있어요. 별개의 수강 기록으로 저장할까요?')) return;
-    const payload = JSON.stringify(subject);
+    const payload = JSON.stringify([subject, collect]);
     const attempt = request.current?.payload === payload ? request.current : { payload, id: crypto.randomUUID(), date: kstToday() };
     request.current = attempt;
     await run(async () => {
-      const result = await saveCourse(getBrowserRepository(), data, subject, attempt.id, attempt.date, editing);
+      const result = await saveCourse(getBrowserRepository(), data, subject, attempt.id, attempt.date, editing, { collect, onDiscovery: showProfessor });
       if (!result.ok) { setFailure(result.error.message); return; }
       await reload();
       navigate(result.value.id);
@@ -133,18 +155,29 @@ export function CourseDex() {
     <DexPageHeader backHref="/dex" title="강의도감"
       summary={data ? `${entries.length}과목${average === null ? '' : ` · 평균 HP ${average}`}` : '기록을 불러오는 중…'}
       action={data ? <button type="button" className="bk-header-action" disabled={busy} onClick={() => navigate(undefined, 'create')}>＋ 강의</button> : undefined} />
+    {newProfessor?.subject.kind === 'professor' && <DiscoveryReveal
+      itemName={newProfessor.subject.displayName + ' 교수님'} title="새로운 교수님 카드 발견!"
+      detailHref={'/dex/professor?professor=' + encodeURIComponent(newProfessor.subject.professorId)}
+      onDismiss={() => showProfessor(undefined)} artwork={<CollectionArtwork kind="professor" />} />}
+    {data && selectedId && !selected && !mode && <p role="status">이 강의 기록을 찾을 수 없어요.</p>}
     {loading && <p role="status">기록을 불러오는 중…</p>}
-    {(error || failure) && <p role="alert">{error || failure}</p>}
+    {(error || (!mode && failure)) && <p role="alert">{error || failure}</p>}
     {data && <>
       <p role="status" className="course-notice">{notice}</p>
       {mode === 'create' || (mode === 'edit' && selected) ?
-        <CourseForm key={selected?.id ?? 'new'} record={mode === 'edit' ? selected?.subject : undefined} busy={busy} onSubmit={save} onCancel={() => navigate(selectedId)} />
+        <CourseForm catalog={[...faculty.values()]} key={selected?.id ?? 'new'} record={mode === 'edit' ? selected?.subject : undefined} busy={busy} failure={failure} onSubmit={save} onCancel={() => navigate(selectedId)} />
         : selected && <article ref={detail} tabIndex={-1} aria-label="강의 상세" className="course-sheet space-y-3 p-4">
           <h2 className="break-words text-xl font-semibold">{selected.subject.title}</h2>
           <p>{selected.subject.year}년 {TERMS[selected.subject.term]} · {STATUSES[selected.subject.status]}</p>
           <CourseCompletion status={selected.subject.status} />
           <dl className="space-y-1">
-            {selected.subject.professor && <div><dt>교수명</dt><dd>{selected.subject.professor}</dd></div>}
+            {selected.subject.professor && <div><dt>교수명</dt><dd>{selected.subject.professor}
+              {selected.subject.professorLink && <>
+                {' · '}{selected.subject.professorLink.faculty.department}
+                {' · '}<Link className="dex-back" href={'/dex/professor?professor=' + encodeURIComponent(selected.subject.professorLink.faculty.professorId)}>교수도감 보기 ↗</Link>
+                <p>{selected.subject.professorLink.cardId ? '교수 카드에 수강 기록 연결됨' : '교수 정보 선택됨'}</p>
+              </>}
+            </dd></div>}
             {selected.subject.credits !== undefined && <div><dt>학점</dt><dd>{selected.subject.credits}</dd></div>}
             {selected.subject.category && <div><dt>강의 구분</dt><dd>{CATEGORIES[selected.subject.category]}</dd></div>}
             {selected.subject.code && <div><dt>과목 코드</dt><dd>{selected.subject.code}</dd></div>}
@@ -163,29 +196,45 @@ export function CourseDex() {
   </section>;
 }
 
-function CourseForm({ record, busy, onSubmit, onCancel }: {
+function CourseForm({ catalog, record, busy, failure, onSubmit, onCancel }: {
+  catalog: Faculty[];
   record?: CourseSubject;
   busy: boolean;
+  failure: string;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
 }) {
+  const [status, setStatus] = useState<CourseSubject['status']>(record?.status ?? 'active');
   const options = (labels: Record<string, string>) => Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>);
   const input = 'block w-full rounded border bg-transparent p-2';
-  return <form onSubmit={onSubmit} className="course-sheet p-4">
+  const [validationError, setValidationError] = useState('');
+  return <form id="course-registration" className="course-sheet p-4"
+    onChange={() => setValidationError('')}
+    onInvalidCapture={event => {
+      const field = event.target;
+      if (!(field instanceof HTMLElement) || field !== event.currentTarget.querySelector('input:invalid, select:invalid, textarea:invalid')) return;
+      const message = field.getAttribute('name') === 'term' ? '수강 학기를 선택해 주세요.'
+        : field.getAttribute('name') === 'title' ? '강의명을 입력해 주세요.'
+          : field.getAttribute('name') === 'year' ? '수강 연도를 1900~2200 사이의 정수로 입력해 주세요.'
+            : '입력값을 확인해 주세요.';
+      setValidationError(message);
+    }}
+    onSubmit={event => { setValidationError(''); onSubmit(event); }}>
     <fieldset disabled={busy} className="space-y-3">
       <legend className="font-semibold">{record ? '수강 기록 수정' : '새 강의 등록'}</legend>
       <p className="course-muted text-sm">강의명·연도·학기는 필수입니다.</p>
       <div className="grid gap-3 sm:grid-cols-2">
-      <label className="block">강의명<input className={input} name="title" required maxLength={120} defaultValue={record?.title} /></label>
+      <label className="block">강의명<input className={input} name="title" required pattern={String.raw`.*\S.*`} maxLength={120} defaultValue={record?.title} /></label>
       <label className="block">수강 연도<input className={input} name="year" type="number" required min={1900} max={2200} defaultValue={record?.year ?? kstYear()} /></label>
       <label className="block">수강 학기<select className={input} name="term" required defaultValue={record?.term ?? ''}><option value="" disabled>학기 선택</option>{options(TERMS)}</select></label>
-      <label className="block">수강 상태<select className={input} name="status" defaultValue={record?.status ?? 'active'}>{options(STATUSES)}</select></label>
-      <label className="block">교수명<input className={input} name="professor" maxLength={80} defaultValue={record?.professor} /></label>
+      <label className="block">수강 상태<select className={input} name="status" value={status} onChange={event => setStatus(event.target.value as CourseSubject['status'])}>{options(STATUSES)}</select></label>
       <label className="block">학점<input className={input} name="credits" type="number" min={0} max={30} step="any" defaultValue={record?.credits} /></label>
       <label className="block">강의 구분<select className={input} name="category" defaultValue={record?.category ?? ''}><option value="">미선택</option>{options(CATEGORIES)}</select></label>
       <label className="block">과목 코드<input className={input} name="code" maxLength={80} defaultValue={record?.code} /></label>
       </div>
+      <CourseProfessorPicker catalog={catalog} record={record} status={status} />
       <label className="block">개인 메모<textarea className={input} name="memo" maxLength={500} defaultValue={record?.memo} /></label>
+      {(validationError || failure) && <p role="alert" className="text-sm text-red-800">{validationError || failure}</p>}
       <div className="flex gap-2"><button className="dex-button" type="submit">{busy ? '저장 중…' : '저장'}</button><button className="dex-button" type="button" onClick={onCancel}>취소</button></div>
     </fieldset>
   </form>;

@@ -7,6 +7,8 @@ import type { PhotoAsset,PreparedImage,BoardPhoto,ImageInfo } from '../people/ph
 import { applyBoardCommand,addBoardPhoto } from '../people/board.ts';
 import type { BoardCommand } from '../people/board.ts';
 import { normalizeLegacyCards } from '../meal/card-editions.ts';
+import type { CourseSubject } from '../course/course.ts';
+import type { CollectionEntry } from '../core/types.ts';
 import { DexError, ensure, resultOf } from '../core/errors.ts';
 import { applyCollection, initialDocument, owner, find, version, touch, checkRevision, collectMeal } from '../core/engine.ts';
 import { canonical, collectInput, fingerprint, validateDocument, parseBackup, object } from '../core/validation.ts';
@@ -235,6 +237,7 @@ export class IndexedDbDexRepository implements DexRepository {
   deleteDex(ownerId: string, id: string, revision: number) {
     return resultOf(() => this.document(true, doc => {
       owner(doc,ownerId); checkRevision(find(doc.dexes,id),revision);
+      this.unlinkProfessorCards(doc, new Set(doc.entries.filter(entry => entry.dexId === id && entry.subject.kind === 'professor').map(entry => entry.id)));
       doc.dexes = doc.dexes.filter(d => d.id !== id); doc.entries = doc.entries.filter(e => e.dexId !== id); doc.experiences = doc.experiences.filter(e => e.dexId !== id);
       return {value:undefined,changed:true};
     }));
@@ -250,6 +253,9 @@ export class IndexedDbDexRepository implements DexRepository {
       const roll=parseInt(entropy.slice(-64,-56),16)/4294967296;
       return this.document(true,(doc,tx)=>{
         const applied=applyCollection(doc,input,hash,{...this.runtime,cardRoll:()=>roll});
+        if (applied.changed && input.collectProfessor) {
+          applied.value.newProfessor = this.collectCourseProfessor(doc, applied.value.entry);
+        }
         if(applied.changed&&image){ensure(applied.value.outcome==='new-entry','새 인연 사진은 최초 등록에서만 저장합니다.');this.putProfileImage(tx,input.ownerId,image);}
         const root=doc.dexes.find(d=>d.peopleBoards);
         if(applied.changed&&applied.value.outcome==='new-entry'&&applied.value.entry.subject.kind==='person'&&root){placePerson(doc,root,selectedBoard(root),applied.value.entry.id);touch(root,this.runtime);}
@@ -257,6 +263,60 @@ export class IndexedDbDexRepository implements DexRepository {
       });
     });
   }
+  private collectCourseProfessor(doc: DexDocument, course: CollectionEntry): CollectionEntry | undefined {
+    const subject = course.subject;
+    ensure(subject.kind === 'course' && subject.status !== 'planned' && subject.professorLink, '실제 수강한 강의만 교수도감에 수집할 수 있습니다.');
+    const link = subject.professorLink;
+    if (link.cardId) return undefined; // validateDocument checks the referenced card in this transaction.
+    const existing = doc.entries.find(entry => entry.subject.kind === 'professor' &&
+      entry.subject.professorId === link.faculty.professorId);
+    if (existing) {
+      subject.professorLink = { faculty: link.faculty, cardId: existing.id };
+      return undefined;
+    }
+    let dex = doc.dexes.find(item => item.kind === 'professor');
+    if (!dex) {
+      dex = { ...version(this.runtime), kind: 'professor', ownerId: course.ownerId, name: '교수도감',
+        icon: 'book', visibility: 'private', progress: { mode: 'count-only' } };
+      doc.dexes.push(dex);
+    }
+    const card: CollectionEntry = {
+      ...version(this.runtime), ownerId: course.ownerId, dexId: dex.id, subject: structuredClone(link.faculty),
+      firstCollectedAt: this.runtime.now(), collectedOn: course.collectedOn,
+    };
+    doc.entries.push(card);
+    subject.professorLink = { faculty: link.faculty, cardId: card.id };
+    return card;
+  }
+
+  updateCourseEnrollment(ownerId: string, id: string, revision: number, subject: CourseSubject, collectProfessor: boolean) {
+    return resultOf(() => this.document(true, doc => {
+      owner(doc, ownerId);
+      const entry = find(doc.entries, id);
+      checkRevision(entry, revision);
+      ensure(entry.subject.kind === 'course' && subject.kind === 'course', '강의 기록을 확인해 주세요.');
+      const before = canonical(entry.subject);
+      const updated = structuredClone({ ...subject, review: entry.subject.review, gradeRecord: entry.subject.gradeRecord });
+      if (updated.status === 'planned' && updated.professorLink) delete updated.professorLink.cardId;
+      entry.subject = updated;
+      const newProfessor = collectProfessor ? this.collectCourseProfessor(doc, entry) : undefined;
+      const changed = !!newProfessor || before !== canonical(entry.subject);
+      if (changed) touch(entry, this.runtime);
+      return { value: { entry, newProfessor }, changed };
+    }));
+  }
+
+  private unlinkProfessorCards(doc: DexDocument, ids: ReadonlySet<string>) {
+    for (const entry of doc.entries) {
+      if (entry.subject.kind !== 'course') continue;
+      const cardId = entry.subject.professorLink?.cardId;
+      if (cardId && ids.has(cardId)) {
+        delete entry.subject.professorLink;
+        touch(entry, this.runtime);
+      }
+    }
+  }
+
   commitMealCollection(command: CollectMealCommand) { return collectMeal(command, this); }
   listEntries(ownerId: string, dexId: string) { return resultOf(() => this.document(false, doc => { owner(doc,ownerId); find(doc.dexes,dexId); return {value:doc.entries.filter(e=>e.dexId===dexId)}; })); }
   getEntry(ownerId: string, entryId: string) { return resultOf(() => this.document(false, doc => { owner(doc,ownerId); return {value:find(doc.entries,entryId)}; })); }
@@ -275,6 +335,7 @@ export class IndexedDbDexRepository implements DexRepository {
   deleteEntry(ownerId: string, id: string, revision: number) {
     return resultOf(() => this.document(true, doc => {
       owner(doc,ownerId); checkRevision(find(doc.entries,id),revision);
+      this.unlinkProfessorCards(doc, new Set([id]));
       doc.entries=doc.entries.filter(e=>e.id!==id); doc.experiences=doc.experiences.filter(e=>e.entryId!==id);
       this.removePlacements(doc,new Set([id]));
       return {value:undefined,changed:true};

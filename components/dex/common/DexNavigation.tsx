@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useRef, useState } from 'react';
 
 /** Figma BOKAK v6 (106:2) 의 하단 언더바. 글리프는 전부 사각 기반이고 원형은 쓰지 않는다. */
 function Spines() { // 홈 — 책등 세 권
@@ -16,32 +16,74 @@ function TrainerCard() { // 나 — 학생증
 function Pin() { // 보드 — 압정
   return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5.5"/><rect x="10.8" y="12" width="2.4" height="9" rx="1.2"/></svg>;
 }
-function Pocket() { // 수집 FAB — 슬리브에 꽂힌 카드
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="11" rx="1.5"/><rect x="3" y="10" width="18" height="11" rx="2" opacity=".55"/><rect x="3" y="10" width="18" height="2.4" rx="1.2"/></svg>;
-}
 
-type Item = { href: string; label: string; icon: ReactNode };
-const LEFT: Item[] = [
-  { href: '/dex', label: '홈', icon: <Spines/> },
-  { href: '/dex/meal', label: '도감', icon: <Binder/> },
-];
-const RIGHT: Item[] = [
-  { href: '/dex/people', label: '보드', icon: <Pin/> },
-  { href: '/dex/me', label: '나', icon: <TrainerCard/> },
-];
+const menus = {
+  collection: {
+    title: '도감 선택',
+    links: [
+      ['/dex/meal', '학식도감'],
+      ['/dex/people?view=cards', '인연도감'],
+      ['/dex/course', '강의도감'],
+      ['/dex/professor', '교수도감'],
+      ['/dex/custom', '자유도감'],
+    ],
+  },
+  record: {
+    title: '빠른 기록',
+    links: [
+      ['/dex/meal?view=discover', '먹은 학식 등록'],
+      ['/dex/people?add=1#people-registration', '인연 등록'],
+      ['/dex/course?add=1#course-registration', '강의 등록'],
+    ],
+  },
+} as const;
+
 export function DexNavigation() {
   const path = usePathname();
-  const on = (href: string) => href === '/dex' ? path === href : path === href || path.startsWith(href + '/');
-  const tab = (it: Item) => <Link key={it.href} href={it.href} className="bk-tab" aria-current={on(it.href) ? 'page' : undefined}>
-    <span className="bk-tab-icon">{it.icon}</span><span className="bk-tab-label">{it.label}</span>
-  </Link>;
-  return <nav className="bk-underbar" aria-label="대학도감 메뉴">
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [menu, setMenu] = useState<keyof typeof menus>('collection');
+  const active = menus[menu];
+  const collectionPage = ['/dex/meal', '/dex/course', '/dex/professor', '/dex/custom']
+    .some(href => path === href || path.startsWith(href + '/'));
+
+  function openMenu(nextMenu: keyof typeof menus) {
+    setMenu(nextMenu);
+    dialog.current?.showModal();
+  }
+
+  return <>
+    <nav className="bk-underbar" aria-label="대학도감 메뉴">
       <div className="bk-underbar-inner">
-        {LEFT.map(tab)}
-        <Link href="/dex/meal/collection" className="bk-fab" aria-label="오늘 한 장 꽂기">
-          <span className="bk-fab-icon"><Pocket/></span>
+        <Link href="/dex" className="bk-tab" aria-current={path === '/dex' ? 'page' : undefined}>
+          <span className="bk-tab-icon"><Spines /></span><span className="bk-tab-label">홈</span>
         </Link>
-        {RIGHT.map(tab)}
-    </div>
-  </nav>;
+        <button type="button" className="bk-tab" aria-haspopup="dialog" data-active={collectionPage} onClick={() => openMenu('collection')}>
+          <span className="bk-tab-icon"><Binder /></span><span className="bk-tab-label">도감</span>
+        </button>
+        <button type="button" className="bk-tab bk-record-tab" aria-haspopup="dialog" onClick={() => openMenu('record')}>
+          <span className="bk-record-icon" aria-hidden="true">+</span><span className="bk-tab-label">기록</span>
+        </button>
+        <Link href="/dex/people" className="bk-tab" aria-current={path === '/dex/people' || path.startsWith('/dex/people/') ? 'page' : undefined}>
+          <span className="bk-tab-icon"><Pin /></span><span className="bk-tab-label">보드</span>
+        </Link>
+        <Link href="/dex/me" className="bk-tab" aria-current={path === '/dex/me' ? 'page' : undefined}>
+          <span className="bk-tab-icon"><TrainerCard /></span><span className="bk-tab-label">나</span>
+        </Link>
+      </div>
+    </nav>
+    <dialog ref={dialog} className="bk-nav-sheet" aria-labelledby="bk-nav-title"
+      onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <div className="bk-nav-sheet-inner">
+        <header>
+          <h2 id="bk-nav-title">{active.title}</h2>
+          <button type="button" aria-label="메뉴 닫기" onClick={() => dialog.current?.close()}>×</button>
+        </header>
+        <ul>
+          {active.links.map(([href, label]) => <li key={href}>
+            <Link href={href} onClick={() => dialog.current?.close()}>{label}<span aria-hidden="true">›</span></Link>
+          </li>)}
+        </ul>
+      </div>
+    </dialog>
+  </>;
 }

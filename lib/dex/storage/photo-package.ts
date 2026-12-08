@@ -16,11 +16,13 @@ const MAGIC_V13='BOKAKP13\n';
 const MAGIC_V14='BOKAKP14\n';
 const MAGIC_V15='BOKAKP15\n';
 const MAGIC_V16='BOKAKP16\n';
-const PACKAGE_MAGICS=[MAGIC,'BOKAKPK6\n','BOKAKPK7\n','BOKAKPK8\n','BOKAKPK9\n',MAGIC_V10,MAGIC_V11,MAGIC_V12,MAGIC_V13,MAGIC_V14,MAGIC_V15,MAGIC_V16];
+const MAGIC_V17='BOKAKP17\n';
+const PACKAGE_MAGICS=[MAGIC,'BOKAKPK6\n','BOKAKPK7\n','BOKAKPK8\n','BOKAKPK9\n',MAGIC_V10,MAGIC_V11,MAGIC_V12,MAGIC_V13,MAGIC_V14,MAGIC_V15,MAGIC_V16,MAGIC_V17];
 export function hasCharacterData(doc:DexDocument){return doc.entries.some(e=>e.subject.kind==='person'&&['nickname','trait','tags','avatar','profileAssetId','characterIntro',...PERSON_DETAIL_FIELDS].some(k=>k in e.subject));}
 export function photoReferences(doc:DexDocument){return new Set([...doc.dexes.flatMap(d=>allBoardLayouts(d).flatMap(b=>b.photos?.map(p=>p.assetId)??[])),...doc.entries.flatMap(e=>e.subject.kind==='person'&&e.subject.profileAssetId?[e.subject.profileAssetId]:[])]);}
 export function packBackup(data:DexDocument,assets:PhotoAsset[],exportedAt:string){
- const version=data.dexes.some(d=>d.kind==='professor')?16
+ const version=data.entries.some(entry=>entry.subject.kind==='course'&&entry.subject.professorLink)?17
+  :data.dexes.some(d=>d.kind==='professor')?16
    :data.entries.some(e=>e.subject.kind==='course'&&e.subject.gradeRecord?.relative?.preset!==undefined)?15
    :data.entries.some(e=>e.subject.kind==='course'&&hasRelativeData(e.subject.gradeRecord))?14
    :data.entries.some(e=>e.subject.kind==='course'&&e.subject.gradeRecord!==undefined)?13

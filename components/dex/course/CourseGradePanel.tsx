@@ -15,6 +15,10 @@ type DraftItem = Omit<CourseAssessment, 'weightPercent' | 'maxScore' | 'result'>
 type Draft = { entry: CourseEntry; method: CourseGradeRecord['method']; items: DraftItem[] };
 const input = 'block w-full min-w-0 rounded border p-2';
 
+function newAssessment(): DraftItem {
+  return { id: crypto.randomUUID(), name: '', weight: '', max: '100', score: '', status: 'planned' };
+}
+
 export function CourseGradePanel({ entry, busy, onSave }: {
   entry: CourseEntry;
   busy: boolean;
@@ -35,10 +39,10 @@ export function CourseGradePanel({ entry, busy, onSave }: {
     setError('');
     setDraft({
       entry, method: record?.method ?? 'unknown',
-      items: (record?.assessments ?? []).map(item => ({
+      items: record?.assessments.length ? record.assessments.map(item => ({
         id: item.id, name: item.name, weight: String(item.weightPercent), max: String(item.maxScore),
         status: item.result.status, score: item.result.status === 'graded' ? String(item.result.score) : '',
-      })),
+      })) : [newAssessment()],
     });
   }
 
@@ -73,13 +77,16 @@ export function CourseGradePanel({ entry, busy, onSave }: {
     ? draft.items.map(item => ({ weightPercent: Number(item.weight) }))
     : record?.assessments ?? []);
   return <section className="space-y-2 border-t pt-3">
-    <h3 className="font-semibold">성적 관리</h3>
+    <h3 className="font-semibold">성적 예측기</h3>
     <div hidden={!!draft}>
       {record && simulationRecord
         ? <CourseGradeSimulation key={JSON.stringify(simulationRecord)} record={record} onEdit={start} busy={busy} sameCohort={sameCohort} />
-        : <div className="course-sheet p-3"><h4>나의 예상 학점</h4><p className="text-xl font-semibold">아직 학점을 예측할 수 없어요.</p><p>평가항목과 실제 점수를 기록해 주세요.</p></div>}
+        : <div className="course-sheet p-3"><p>시험, 과제, 출석 등의 반영비율을 합계 100%로 입력하면 확보점수와 받을 수 있는 최종점수 범위를 볼 수 있어요.</p></div>}
     </div>
-    {draft && <p>반영비율 합계 {Number.isFinite(total) ? total + '%' : '확인 필요'} · {total === 100 ? '설정 완료' : total > 100 ? '100% 초과 · 저장할 수 없어요' : '설정 미완성'}</p>}
+    {draft && <p aria-live="polite">반영비율 합계 {Number.isFinite(total) ? `${total}%` : '확인 필요'} · {
+      total === 100 ? '시뮬레이션 가능' : total > 100 ? '100% 초과 · 저장할 수 없어요.'
+        : '합계를 100%로 맞추면 최종점수를 계산할 수 있어요.'
+    }</p>}
     {draft ? <form onSubmit={event => { event.preventDefault(); if (!busy) void save(draft, new FormData(event.currentTarget)); }}>
       <fieldset disabled={busy} className="space-y-3">
         <label className="block">평가 방식<select className={input} value={draft.method} onChange={event => setDraft({ ...draft, method: event.target.value as Draft['method'] })}>
@@ -97,7 +104,7 @@ export function CourseGradePanel({ entry, busy, onSave }: {
           <label className="block">점수 상태<select className={input} value={item.status} onChange={e => patch(item.id, { status: e.target.value as DraftItem['status'], score: '' })}>
             {Object.entries(SCORE_STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></label>
-          {item.status === 'graded' && <label className="block">실제 점수<input className={input} required type="number" min="0" step="any" value={item.score} onChange={e => patch(item.id, { score: e.target.value })} /></label>}
+          {item.status === 'graded' && <label className="block">실제 점수<input className={input} required type="number" min="0" max={item.max || undefined} step="any" value={item.score} onChange={e => patch(item.id, { score: e.target.value })} /></label>}
           <div hidden={draft.method !== 'relative'}><StatisticsFields id={item.id}
             statistics={draft.entry.subject.gradeRecord?.assessments.find(saved => saved.id === item.id)?.statistics} /></div>
           <button type="button" className="dex-button course-danger" onClick={() => setDraft({ ...draft, items: draft.items.filter(row => row.id !== item.id) })}>항목 삭제</button>
@@ -105,7 +112,7 @@ export function CourseGradePanel({ entry, busy, onSave }: {
         {error && <p role="alert">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="dex-button" disabled={draft.items.length >= 100} onClick={() => setDraft({
-            ...draft, items: [...draft.items, { id: crypto.randomUUID(), name: '', weight: '', max: '', score: '', status: 'planned' }],
+            ...draft, items: [...draft.items, newAssessment()],
           })}>평가항목 추가</button>
           <button type="submit" className="dex-button">성적 저장</button>
           <button type="button" className="dex-button" onClick={() => { setDraft(undefined); setError(''); }}>취소</button>
@@ -122,7 +129,7 @@ export function CourseGradePanel({ entry, busy, onSave }: {
         })}</ul>
       </details>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="dex-button" disabled={busy} onClick={start}>{record ? '성적 수정' : '성적 관리 시작'}</button>
+        <button type="button" className="dex-button" disabled={busy} onClick={start}>{record ? '성적 수정' : '평가 항목 입력'}</button>
         {record?.method === 'relative' && (record.relative || record.assessments.some(item => item.statistics)) &&
           <button type="button" className="dex-button course-danger" disabled={busy} onClick={() => {
             if (!window.confirm('상대평가 통계와 정책만 초기화할까요?')) return;

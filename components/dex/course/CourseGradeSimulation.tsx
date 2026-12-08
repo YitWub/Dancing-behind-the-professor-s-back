@@ -84,7 +84,10 @@ export function CourseGradeSimulation({ record, onEdit, busy, sameCohort }: { re
   return <section className="space-y-3 break-words" aria-label="목표 및 시뮬레이션">
     <div className="course-hero">
       <div className="space-y-1">
-        <h4 className="font-semibold">나의 예상 학점</h4>
+        <h4 className="font-semibold">100점 환산 성적</h4>
+        {baseline.status === 'ready' && <p className="text-xl font-semibold">{noRemaining
+          ? `최종 ${format.format(baseline.secured)}점`
+          : `확보 ${format.format(baseline.secured)}점 · 최고 ${format.format(baseline.maximum)}점`}</p>}
         <p className="text-xl font-semibold">{hasGradeResult ? '조건부 ' + condition + (condition === 'Pass' ? ' 기준 충족' : ' 이상 기준 충족')
           : cap ? '현재 ' + family + ' 상한 ' + (cap.comparison === 'within' ? '이내' : '초과')
           : estimate.status === 'modeled' ? estimateTitle(estimate) : '아직 학점을 예측할 수 없어요.'}</p>
@@ -101,9 +104,6 @@ export function CourseGradeSimulation({ record, onEdit, busy, sameCohort }: { re
             {record.method === 'relative' ? observation ? '시험 통계 확인하기' : '시험 평균 입력하기' : '평가 방식 확인하기'}
           </button>}
         {(baseline.status === 'empty' || baseline.status === 'partial') && <p className="course-muted text-sm">평가 비율을 100%까지 입력하면 전체 점수를 계산할 수 있어요.</p>}
-        {baseline.status === 'ready' && <p className="text-sm">{noRemaining
-          ? '현재 기록된 최종 환산점수 · ' + format.format(baseline.minimum) + '점'
-          : '성적 HP · 최대 ' + format.format(baseline.maximum) + '점'}</p>}
       </div>
     </div>
     {estimate.status === 'modeled' && <EstimateDetails result={estimate} enrollment={record.relative?.enrollment} />}
@@ -121,13 +121,10 @@ export function CourseGradeSimulation({ record, onEdit, busy, sameCohort }: { re
         : <p>현재 정보로는 {condition}에 필요한 점수를 계산할 수 없어요. 등급 배정 기준과 종합 성적 정보가 필요해요.</p>)}
       {condition && canSetCutoff && !goalValue && <p>과목의 기준을 입력하면 필요한 점수를 계산할 수 있어요.</p>}
       {noRemaining && <p>남은 배점이 없어 추가로 받을 점수를 계산할 수 없어요.</p>}
-      <details>
-        <summary className="cursor-pointer">직접 목표 점수 설정</summary>
-        <label className="block">목표 환산점수 (0~100점)
-          <input className={control} type="number" min="0" max="100" step="any" value={target}
-            onChange={event => { setTarget(event.target.value); setCutoff(''); setCondition(''); }} />
-        </label>
-      </details>
+      <label className="block">목표 환산점수 (0~100점)
+        <input className={control} type="number" min="0" max="100" step="any" value={target}
+          onChange={event => { setTarget(event.target.value); setCutoff(''); setCondition(''); }} />
+      </label>
       {plan && <div aria-live="polite">
         {goalValue && <p className="course-muted text-sm">사용자 입력 기준 · {condition} {goalValue}점</p>}
         {plan.requirement.status === 'met' && <p>{hasScenario ? '입력한 가정에서' : '현재 확보점수로'} 목표 환산점수를 충족해요.</p>}
@@ -143,8 +140,8 @@ export function CourseGradeSimulation({ record, onEdit, busy, sameCohort }: { re
         {plan.requirement.status === 'held' && simulation.status !== 'invalid-scenario' && <p>유효한 평가 비율을 100%까지 입력하면 목표를 계산할 수 있어요.</p>}
       </div>}
     </div>
-    {baseline.status === 'ready' && eligible.length > 0 && <details className="course-sheet space-y-2 p-3">
-      <summary className="cursor-pointer font-semibold">점수를 바꿔서 비교하기</summary>
+    {baseline.status === 'ready' && eligible.length > 0 && <section className="course-sheet space-y-2 p-3">
+      <h4 className="font-semibold">가상 점수로 최종 성적 계산</h4>
       {hasScenario && simulation.status === 'ready' && <p>가정한 최종 환산점수 · {format.format(simulation.minimum)}{simulation.remaining ? ' ~ ' + format.format(simulation.maximum) : ''}점</p>}
       {hasScenario && simulation.status === 'ready' && <p className="course-muted text-sm">실제 확보 {format.format(simulation.secured)}점 · 가상 기여 {format.format(simulation.assumed)}점{simulation.remaining > 0 && ' · 남은 미확정 배점 ' + format.format(simulation.remaining) + '점'}</p>}
       {simulation.status === 'invalid-scenario' && <p role="alert">가상 점수는 0점 이상 만점 이하로 입력해 주세요.</p>}
@@ -189,6 +186,6 @@ export function CourseGradeSimulation({ record, onEdit, busy, sameCohort }: { re
         <p className="course-muted text-sm">평가별 가정 결과입니다. 최종 석차·등급은 보류해요.</p>
       </details>}
       {hasScenario && <button className="dex-button" type="button" onClick={() => { setScores({}); setAssumptions({}); }}>가상 점수 초기화</button>}
-    </details>}
+    </section>}
   </section>;
 }
