@@ -11,7 +11,10 @@ import { CollectionArtwork } from '../common/CollectionArtwork';
 import './course.css';
 import { CourseGradePanel } from './CourseGradePanel';
 import { CourseSummary } from './CourseSummary';
+import { CourseGoalPlan } from './CourseGoalPlan';
 import type { CourseGradeRecord } from '@/lib/dex/course/grade-record';
+import { ASSESSMENT_NAMES } from '@/lib/dex/course/grade-record';
+import { validateCourseGrade } from '@/lib/dex/core/validation';
 import { CourseReviewPanel, CourseCompletion } from './CourseReviewPanel';
 import type { CourseReview } from '@/lib/dex/course/review';
 import { courseProgress } from '@/lib/dex/course/progress';
@@ -19,6 +22,13 @@ import { DexPageHeader } from '@/components/dex/common/DexPageHeader';
 import { CourseCollection } from './CourseCollection';
 import { calculateCourseBalance } from '@/lib/dex/course/grade/balance';
 import { useEffect, useRef, useState } from 'react';
+
+type WeightRow = { id: string; name: string; weight: string };
+/** 새 강의 등록에서 바로 채우는 기본 평가항목. 비율을 비워 두면 저장하지 않는다. */
+const DEFAULT_WEIGHTS = ['중간고사', '기말고사', '퀴즈'];
+
+type CourseTab = 'summary' | 'record' | 'settings';
+const COURSE_TABS: readonly (readonly [CourseTab, string])[] = [['summary', '요약'], ['record', '기록'], ['settings', '설정']];
 import type { FormEvent } from 'react';
 import { useDexDocument } from '../scaffold/useDexDocument';
 import { getBrowserRepository } from '@/lib/dex/storage/browser';
@@ -35,6 +45,8 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
+  const [tab, setTab] = useState<CourseTab>('summary');
+  const [plan, setPlan] = useState(false);
   const pending = useRef(false);
   const request = useRef<{ payload: string; id: string; date: string } | null>(null);
   const editTarget = useRef<CourseEntry | undefined>(undefined);
@@ -59,6 +71,7 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
     editTarget.current = nextMode === 'edit' ? entries.find(entry => entry.id === id) : undefined;
     select(id);
     setMode(nextMode);
+    setPlan(false);
     setFailure('');
     request.current = null;
   }
@@ -83,6 +96,32 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
     const collect = fields.has('collectProfessor');
     const editing = mode === 'edit' ? editTarget.current : undefined;
     if (mode === 'edit' && !editing) return;
+
+    // 등록·수정 화면에서 받은 반영비율을 평가항목으로 만든다.
+    // 이미 점수가 들어간 항목은 id 로 찾아 점수·만점·통계를 그대로 유지한다.
+    const previousGrade = editing?.subject.gradeRecord;
+    const rows = (JSON.parse(field('assessments') || '[]') as WeightRow[])
+      .filter(row => row.name.trim() && row.weight.trim());
+    if (rows.length) {
+      const grade: CourseGradeRecord = {
+        method: previousGrade?.method ?? 'unknown',
+        ...(previousGrade?.relative ? { relative: previousGrade.relative } : {}),
+        assessments: rows.map(row => {
+          const saved = previousGrade?.assessments.find(item => item.id === row.id);
+          return saved
+            ? { ...saved, name: row.name.trim(), weightPercent: Number(row.weight) }
+            : { id: row.id, name: row.name.trim(), weightPercent: Number(row.weight), maxScore: 100, result: { status: 'planned' as const } };
+        }),
+      };
+      try {
+        validateCourseGrade(grade);
+      } catch (cause) {
+        setFailure(cause instanceof Error ? cause.message : '반영비율을 확인해 주세요.');
+        return;
+      }
+      subject.gradeRecord = grade;
+    } else if (previousGrade) subject.gradeRecord = previousGrade;
+
     if (entries.some(e => e.id !== editing?.id && similarEnrollment(e.subject, subject)) &&
         !window.confirm('같은 학기에 이름·교수·코드가 같은 기록이 있어요. 별개의 수강 기록으로 저장할까요?')) return;
     const payload = JSON.stringify([subject, collect]);
@@ -197,9 +236,34 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
               <button type="button" className="course-detail-action course-danger" disabled={busy} onClick={() => void remove(selected)}>강의 삭제</button>
             </details>
           </section>
-          <CourseSummary key={"summary:" + selected.id} subject={selected.subject} />
-          <CourseGradePanel key={"grade:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} />
-          <CourseReviewPanel key={selected.id} entry={selected} busy={busy} onSave={saveReview} />
+          {/* Figma 160:1077 — 요약 · 기록 · 설정 세그먼트 */}
+          <div className="course-segment" role="tablist" aria-label="과목 상세 보기">
+            {COURSE_TABS.map(([key, label]) => <button key={key} type="button" role="tab"
+              id={'course-seg-' + key} aria-selected={tab === key} aria-controls="course-seg-panel"
+              tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
+              onKeyDown={event => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                event.preventDefault();
+                const index = COURSE_TABS.findIndex(([id]) => id === tab);
+                const next = COURSE_TABS[(index + (event.key === 'ArrowRight' ? 1 : COURSE_TABS.length - 1)) % COURSE_TABS.length][0];
+                setTab(next);
+                event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('#course-seg-' + next)?.focus();
+              }}>{label}</button>)}
+          </div>
+          <div id="course-seg-panel" role="tabpanel" aria-labelledby={'course-seg-' + tab}>
+            {tab === 'summary' && (plan
+              ? <CourseGoalPlan key={"plan:" + selected.id} subject={selected.subject} onClose={() => setPlan(false)} />
+              : <>
+                <CourseSummary key={"summary:" + selected.id} subject={selected.subject} />
+                <button type="button" className="course-plan-open" onClick={() => setPlan(true)}>
+                  <span><b>필요 점수 전략 보기</b><em>목표까지 남은 점수를 평가별로 나눠 봐요</em></span>
+                  <span aria-hidden="true">›</span>
+                </button>
+                <CourseReviewPanel key={selected.id} entry={selected} busy={busy} onSave={saveReview} />
+              </>)}
+            {tab === 'record' && <CourseGradePanel key={"grade:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} />}
+            {tab === 'settings' && <CourseGradePanel key={"settings:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} view="settings" />}
+          </div>
         </article>}
       <CourseCollection progress={progress} entries={entries} busy={busy} onSelect={id => navigate(id)} onCreate={() => navigate(undefined, 'create')} />
     </>}
@@ -216,8 +280,18 @@ function CourseForm({ catalog, record, busy, failure, onSubmit, onCancel }: {
 }) {
   const [status, setStatus] = useState<CourseSubject['status']>(record?.status ?? 'active');
   const options = (labels: Record<string, string>) => Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>);
-  const input = 'block w-full rounded border bg-transparent p-2';
+  const input = 'bk-input';
   const [validationError, setValidationError] = useState('');
+  const [rows, setRows] = useState<WeightRow[]>(() => {
+    const saved = record?.gradeRecord?.assessments;
+    return saved?.length
+      ? saved.map(item => ({ id: item.id, name: item.name, weight: String(item.weightPercent) }))
+      : DEFAULT_WEIGHTS.map(name => ({ id: crypto.randomUUID(), name, weight: '' }));
+  });
+  const filled = rows.filter(row => row.name.trim() && row.weight.trim());
+  const weightTotal = Math.round(filled.reduce((sum, row) => sum + (Number(row.weight) || 0), 0) * 100) / 100;
+  const patchRow = (id: string, change: Partial<WeightRow>) =>
+    setRows(previous => previous.map(row => row.id === id ? { ...row, ...change } : row));
   return <form id="course-registration" className="course-sheet p-4"
     onChange={() => setValidationError('')}
     onInvalidCapture={event => {
@@ -230,22 +304,51 @@ function CourseForm({ catalog, record, busy, failure, onSubmit, onCancel }: {
       setValidationError(message);
     }}
     onSubmit={event => { setValidationError(''); onSubmit(event); }}>
-    <fieldset disabled={busy} className="space-y-3">
-      <legend className="font-semibold">{record ? '수강 기록 수정' : '새 강의 등록'}</legend>
-      <p className="course-muted text-sm">강의명·연도·학기는 필수입니다.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-      <label className="block">강의명<input className={input} name="title" required pattern={String.raw`.*\S.*`} maxLength={120} defaultValue={record?.title} /></label>
-      <label className="block">수강 연도<input className={input} name="year" type="number" required min={1900} max={2200} defaultValue={record?.year ?? kstYear()} /></label>
-      <label className="block">수강 학기<select className={input} name="term" required defaultValue={record?.term ?? ''}><option value="" disabled>학기 선택</option>{options(TERMS)}</select></label>
-      <label className="block">수강 상태<select className={input} name="status" value={status} onChange={event => setStatus(event.target.value as CourseSubject['status'])}>{options(STATUSES)}</select></label>
-      <label className="block">학점<input className={input} name="credits" type="number" min={0} max={30} step="any" defaultValue={record?.credits} /></label>
-      <label className="block">강의 구분<select className={input} name="category" defaultValue={record?.category ?? ''}><option value="">미선택</option>{options(CATEGORIES)}</select></label>
-      <label className="block">과목 코드<input className={input} name="code" maxLength={80} defaultValue={record?.code} /></label>
+    <fieldset disabled={busy} className="bk-form">
+      <legend className="course-form-title">{record ? '수강 기록 수정' : '새 강의 등록'}</legend>
+      <p className="bk-form-note">강의명·연도·학기는 필수입니다.</p>
+      <div className="bk-form-grid">
+      <label>강의명<input className={input} name="title" required pattern={String.raw`.*\S.*`} maxLength={120} defaultValue={record?.title} /></label>
+      <label>수강 연도<input className={input} name="year" type="number" required min={1900} max={2200} defaultValue={record?.year ?? kstYear()} /></label>
+      <label>수강 학기<select className={input} name="term" required defaultValue={record?.term ?? ''}><option value="" disabled>학기 선택</option>{options(TERMS)}</select></label>
+      <label>수강 상태<select className={input} name="status" value={status} onChange={event => setStatus(event.target.value as CourseSubject['status'])}>{options(STATUSES)}</select></label>
+      <label>학점<input className={input} name="credits" type="number" min={0} max={30} step="any" defaultValue={record?.credits} /></label>
+      <label>강의 구분<select className={input} name="category" defaultValue={record?.category ?? ''}><option value="">미선택</option>{options(CATEGORIES)}</select></label>
+      <label>과목 코드<input className={input} name="code" maxLength={80} defaultValue={record?.code} /></label>
       </div>
       <CourseProfessorPicker catalog={catalog} record={record} status={status} />
-      <label className="block">개인 메모<textarea className={input} name="memo" maxLength={500} defaultValue={record?.memo} /></label>
-      {(validationError || failure) && <p role="alert" className="text-sm text-red-800">{validationError || failure}</p>}
-      <div className="flex gap-2"><button className="dex-button" type="submit">{busy ? '저장 중…' : '저장'}</button><button className="dex-button" type="button" onClick={onCancel}>취소</button></div>
+
+      {/* 반영비율 — 등록하면서 바로 채운다. 점수는 나중에 '기록' 탭에서 넣는다. */}
+      <fieldset className="bk-fieldset course-weight-setup">
+        <legend>반영비율 (선택)</legend>
+        <p className="bk-form-note">지금 비율만 정해 두면 등록과 동시에 평가항목이 만들어져요. 점수는 나중에 기록 탭에서 넣어요.</p>
+        <input type="hidden" name="assessments" value={JSON.stringify(rows)} />
+        <datalist id="course-weight-names">{ASSESSMENT_NAMES.map(name => <option key={name} value={name} />)}</datalist>
+        <ul className="course-weight-rows">{rows.map(row => <li key={row.id}>
+          <input className={input} aria-label="평가항목 이름" list="course-weight-names" maxLength={100}
+            placeholder="항목 이름" value={row.name} onChange={event => patchRow(row.id, { name: event.target.value })} />
+          <span className="course-weight-value">
+            <input className={input} aria-label={`${row.name || '평가항목'} 반영비율 (%)`} type="number" min="0" max="100" step=".01"
+              placeholder="0" value={row.weight} onChange={event => patchRow(row.id, { weight: event.target.value })} />
+            <i aria-hidden="true">%</i>
+          </span>
+          <button type="button" className="course-weight-remove" aria-label={`${row.name || '평가항목'} 삭제`}
+            onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}>×</button>
+        </li>)}</ul>
+        <div className="course-weight-foot">
+          <button type="button" className="course-add-assessment" disabled={rows.length >= 100}
+            onClick={() => setRows(previous => [...previous, { id: crypto.randomUUID(), name: '', weight: '' }])}>＋ 평가항목 추가</button>
+          <p className="course-weight-band" data-state={weightTotal === 100 ? 'done' : weightTotal > 100 ? 'over' : 'under'} aria-live="polite">
+            <b>합계 {weightTotal}%</b>
+            <span>{weightTotal === 100 ? '설정 완료 · HP 계산 가능'
+              : weightTotal > 100 ? '100% 초과 · 확인이 필요해요'
+                : `남은 비율 ${Math.round((100 - weightTotal) * 100) / 100}%`}</span>
+          </p>
+        </div>
+      </fieldset>
+      <label>개인 메모<textarea className={input} name="memo" maxLength={500} defaultValue={record?.memo} /></label>
+      {(validationError || failure) && <p role="alert" className="course-form-error">{validationError || failure}</p>}
+      <div className="bk-form-actions"><button className="dex-button" type="submit">{busy ? '저장 중…' : '저장'}</button><button className="dex-button dex-button--quiet" type="button" onClick={onCancel}>취소</button></div>
     </fieldset>
   </form>;
 }

@@ -48,12 +48,21 @@ export function CourseGradeSimulation({ balance, record }: { balance: CourseGrad
     else result = `남은 평가에서 약 ${format.format(needed)}점 더 필요`;
   }
 
+  // 상대평가인데 분포 근거가 없으면 등급을 추정하지 않는다. 다만 '아무것도 못 한다'로
+  // 끝내지 않고, 확정된 사실과 무엇을 넣으면 되는지는 알려 준다.
+  const relativeBlocked = method === 'relative' && !showForecast && hasBalance;
+
   return <>
     <section className="bk-block text-center">
       <h3>예상 학점</h3>
       {predicted && <p className="text-7xl font-bold leading-none">{predicted}</p>}
       {share && <p className="font-semibold">{share} · 기록된 평가 기준</p>}
       {!showForecast && <p className="bk-muted">{insufficient}</p>}
+      {relativeBlocked && <div className="course-relative-hint">
+        <p><b>확정된 건 여기까지예요</b></p>
+        <p>100점 환산으로 <b>{format.format(balance.secured)}점</b> 확보 · 남은 배점 {format.format(remaining)}점.</p>
+        <p>상대평가는 다른 사람의 점수에 따라 등급이 갈려서, 수강인원·내 등수나 시험 평균·표준편차가 있어야 등급을 추정할 수 있어요. <b>설정 탭</b>에서 넣을 수 있어요.</p>
+      </div>}
     </section>
     <section className="bk-block bk-block--goal" aria-labelledby="course-goal-heading">
     <h3 id="course-goal-heading">나의 목표 학점</h3>

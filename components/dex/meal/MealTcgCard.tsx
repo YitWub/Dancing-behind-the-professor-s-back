@@ -8,7 +8,9 @@ import type { ExpGrade } from '@/lib/dex/game/exp';
 /** Figma BOKAK v6 (160:262) 학식 카드. 수치는 실제 기록에서만 만든다. */
 export function MealTcgCard({ name, grade, ratings, visits, acquiredOn, index, total, href }: {
   name: string; grade?: ExpGrade; ratings: number[]; visits: number;
-  acquiredOn: string; index: number; total: number; href: string;
+  acquiredOn: string; index: number; total: number;
+  /** 없으면 링크가 아닌 표시 전용 카드로 그린다 (카드 상세 160:665 의 앞면). */
+  href?: string;
 }) {
   const rated = ratings.filter(value => Number.isFinite(value));
   const hp = rated.length ? Math.round((rated.reduce((sum, v) => sum + v, 0) / rated.length) * 20) : null;
@@ -16,8 +18,8 @@ export function MealTcgCard({ name, grade, ratings, visits, acquiredOn, index, t
   const revisit = Math.min(60, Math.max(0, visits - 1) * 10);
   const label = splitMenuLabel(name);
 
-  return <Link href={href} className="bk-card" data-edition={grade?.id === 'legendary' ? 'golden' : grade?.id === 'rare' ? 'rare' : 'normal'}>
-    <span className="bk-card-inner">
+  const edition = grade?.id === 'legendary' ? 'golden' : grade?.id === 'rare' ? 'rare' : 'normal';
+  const inner = <span className="bk-card-inner">
       <span className="bk-card-top">
         <span className="bk-card-no">{String(index + 1).padStart(3, '0')} / {total}</span>
         <span className="bk-card-hp">{hp === null ? 'HP —' : `HP ${hp}`}</span>
@@ -43,6 +45,9 @@ export function MealTcgCard({ name, grade, ratings, visits, acquiredOn, index, t
         <span>첫 기록 {acquiredOn}</span>
         <span className="bk-card-edition">{visits}장</span>
       </span>
-    </span>
-  </Link>;
+    </span>;
+
+  return href
+    ? <Link href={href} className="bk-card" data-edition={edition}>{inner}</Link>
+    : <span className="bk-card" data-edition={edition}>{inner}</span>;
 }

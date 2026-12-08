@@ -13,6 +13,7 @@ import { MealPhoto } from './MealPhoto';
 import { MealCollectionPanel } from './MealCollection';
 import { mealArtwork } from '@/components/dex/common/CollectionArtwork';
 import { MealImageArtwork } from '@/components/dex/common/MealImageArtwork';
+import { DexPageHeader } from '@/components/dex/common/DexPageHeader';
 import { splitMenuLabel } from '@/lib/dex/meal/presentation';
 import { QuickMealRating } from './QuickMealRating';
 import type { RatingGuard } from './QuickMealRating';
@@ -87,14 +88,13 @@ export function MealExplore({initialDate,initialTab='collection'}:{initialDate:s
     try {const result=await getBrowserRepository().createDex(data.profile.ownerId,{kind:'meal',name:'학식도감',icon:'meal'});if(!result.ok)setCatalogError(result.error.message);await reload();}finally{submitting.current=false;}
   }
   const offerings=catalog?.offerings.filter(row=>(!cafeteria||row.offering.cafeteria===cafeteria)&&(!mealTime||row.offering.mealTime===mealTime))??[];
-  return <div className="space-y-5 pb-28">
-    <section className="dex-meal-intro">
-      <div><span className="dex-eyebrow">THE CAMPUS TABLE · 01</span><h2>나의 학식도감<span>오늘의 한 끼도, 하나의 발견.</span></h2><p>직접 먹은 메뉴만 수집해요. 같은 메뉴를 다시 먹으면 경험이 쌓여요.</p></div>
-      <div className="dex-intro-art"><MealImageArtwork kind="rice"/></div>
-    </section>
-    <div className="dex-segments" aria-label="학식도감 보기">
-      <button aria-pressed={tab==='collection'} onClick={()=>setTab('collection')}>나의 도감 <span>{data?entries.length:'–'}</span></button>
-      <button aria-pressed={tab==='discover'} onClick={()=>setTab('discover')}>식단 탐색 ↗</button>
+  return <div className="bk-screen pb-28">
+    {/* Figma 160:237 학식 바인더 헤더 — 제목 + 현황, 히어로 일러스트는 쓰지 않는다. */}
+    <DexPageHeader backHref="/dex" title="학식도감"
+      summary={data?`${entries.length}종 수집 · 오늘 제공 ${offerings.length}개`:loading?'내 기록을 불러오는 중…':'내 기록을 읽지 못했습니다.'}/>
+    <div className="bk-chip-row" role="group" aria-label="학식도감 보기">
+      <button type="button" aria-pressed={tab==='collection'} onClick={()=>setTab('collection')}>나의 도감 {data?entries.length:'–'}</button>
+      <button type="button" aria-pressed={tab==='discover'} onClick={()=>setTab('discover')}>식단 탐색</button>
     </div>
     <div className="dex-small dex-muted">
       <p className={tab==='collection'?'sr-only':undefined} data-testid="meal-unique-count">{data?`고유 메뉴 ${entries.length}개`:loading?'내 기록을 불러오는 중…':'내 기록을 읽지 못했습니다.'}</p>

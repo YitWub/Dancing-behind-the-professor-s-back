@@ -312,3 +312,296 @@
   border-radius: 999px;
   font-size: .8rem;
 }
+
+/* --------------------------------------------------------------------------
+ *  기록 탭 — Figma 160:1071
+ *  반영비율 합계 배지(160:1084) · 평가항목 카드(160:1087) · 저장 안내(160:1140)
+ * -------------------------------------------------------------------------- */
+.course-record-tab { display: grid; gap: 10px; }
+
+.course-weight-band {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0; min-height: 32px; padding: 7px 11px; border-radius: 8px;
+  background: var(--bk-inset); border: 1px solid var(--bk-line);
+}
+.course-weight-band[data-complete] { background: var(--bk-primary-tint); border-color: var(--bk-grass-2); }
+.course-weight-band b { font-size: 11px; font-weight: 700; color: var(--bk-ink-2); }
+.course-weight-band[data-complete] b { color: var(--bk-info); }
+.course-weight-band span { font-size: 9px; color: var(--bk-ink-soft); text-align: right; }
+
+.course-assessment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.course-assessment-card {
+  position: relative; display: grid; gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "name state score" "weight state score" "bar bar bar" "note note note";
+  align-items: center; padding: 11px 13px; padding-left: 17px;
+  border-radius: 10px; background: var(--bk-surface); border: 1px solid var(--bk-line);
+}
+/* 왼쪽 악센트 — 점수가 확정된 항목만 진하게. 평가 자체에 대한 가치 판단은 아니다. */
+.course-assessment-card::before {
+  content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px;
+  border-radius: 2px; background: var(--bk-board);
+}
+.course-assessment-card[data-settled]::before { background: var(--bk-primary); }
+.course-assessment-card strong { grid-area: name; font-size: 13px; font-weight: 700; }
+.course-assessment-card em { grid-area: weight; font-style: normal; font-size: 9px; color: var(--bk-ink-soft); }
+.course-assessment-state {
+  grid-area: state; justify-self: end; min-width: 92px; text-align: center;
+  border-radius: 11px; padding: 5px 10px; font-size: 9px; font-weight: 700;
+  background: var(--bk-inset); color: var(--bk-ink-soft);
+}
+.course-assessment-state[data-settled] { background: var(--bk-primary-tint); color: var(--bk-primary); }
+.course-assessment-score {
+  grid-area: score; justify-self: end; display: flex; align-items: center; gap: 2px;
+  min-width: 96px; min-height: 36px; border-radius: 8px; padding: 0 8px;
+  background: var(--bk-bg); border: 1px dashed var(--bk-line);
+}
+.course-assessment-score[data-settled] { border-style: solid; }
+/* 수치를 눌러 바로 고친다 — 입력 칸처럼 보이되 카드 안에 녹아 있게 */
+.course-assessment-score input {
+  width: 48px; min-width: 0; padding: 0; border: 0; background: transparent;
+  text-align: right; font-size: 13px; font-weight: 800; color: var(--bk-ink);
+  appearance: textfield; -moz-appearance: textfield;
+}
+.course-assessment-score input::-webkit-outer-spin-button,
+.course-assessment-score input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.course-assessment-score input::placeholder { color: var(--bk-ink-soft); font-weight: 700; }
+.course-assessment-score input:focus-visible { outline: 2px solid var(--bk-primary); outline-offset: 2px; border-radius: 4px; }
+.course-assessment-score i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--bk-ink-soft); }
+
+/* 상태 배지를 그대로 드롭다운으로 — 눌러서 바꾼다 */
+select.course-assessment-state {
+  appearance: none; cursor: pointer; padding-right: 22px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 13px) calc(50% + 1px), calc(100% - 9px) calc(50% + 1px);
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  border: 1px solid transparent;
+}
+select.course-assessment-state:focus-visible { outline: 2px solid var(--bk-primary); outline-offset: 2px; }
+.course-assessment-bar {
+  grid-area: bar; height: 8px; border-radius: 4px; background: var(--bk-inset);
+  overflow: hidden; margin-top: 7px;
+}
+.course-assessment-bar i { display: block; height: 100%; border-radius: 4px; background: var(--bk-board); }
+.course-assessment-bar i[data-settled] { background: var(--bk-primary); }
+.course-assessment-card small { grid-area: note; font-size: 8px; color: var(--bk-ink-soft); }
+
+.course-save-hint {
+  margin: 0; min-height: 40px; display: grid; place-items: center; text-align: center;
+  border-radius: 8px; padding: 8px 12px; font-size: 9px; line-height: 1.5;
+  background: var(--bk-primary-tint); border: 1px solid var(--bk-grass-2); color: var(--bk-info);
+}
+.course-add-assessment {
+  min-height: 44px; border-radius: 12px; font-size: 12px; font-weight: 700;
+  background: var(--bk-bg); border: 1px dashed var(--bk-line); color: var(--bk-ink-soft);
+}
+@media (max-width: 380px) {
+  .course-assessment-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name score" "weight score" "state state" "bar bar" "note note"; }
+  .course-assessment-state { justify-self: start; }
+}
+
+/* --------------------------------------------------------------------------
+ *  설정 탭 — Figma 160:1172
+ *  평가 방식 칩(160:1186) · 공식 프리셋 카드(160:1197) · 상한 주의(160:1215)
+ * -------------------------------------------------------------------------- */
+.course-method-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.course-method-chips legend { padding: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--bk-ink); }
+.course-method-chips label {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px;
+  border-radius: 19px; background: var(--bk-surface); border: 1px solid var(--bk-line);
+  font-size: 11px; font-weight: 700; color: var(--bk-ink); cursor: pointer;
+}
+.course-method-chips label[data-selected] { background: var(--bk-primary); border-color: var(--bk-primary); color: var(--bk-primary-ink); }
+.course-method-chips input, .course-preset input, .course-policy-legacy input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.course-method-chips label:has(input:focus-visible),
+.course-preset:has(input:focus-visible),
+.course-policy-legacy:has(input:focus-visible) { outline: 2px solid var(--bk-primary); outline-offset: 2px; }
+
+.course-absolute-preview {
+  display: grid; gap: 4px; margin: 0; border-radius: 10px; padding: 7px 13px;
+  background: var(--bk-surface); border: 1px solid var(--bk-line);
+}
+.course-absolute-preview b { font-size: 10px; font-weight: 700; color: var(--bk-ink-soft); }
+.course-absolute-preview span { font-size: 9px; color: var(--bk-ink); }
+
+.course-policy-settings { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.course-policy-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.course-policy-head b { font-size: 13px; font-weight: 700; }
+.course-policy-badge {
+  border-radius: 11px; padding: 5px 12px; font-size: 9px; font-weight: 700;
+  background: var(--bk-primary-tint); border: 1px solid var(--bk-grass-2); color: var(--bk-info);
+}
+.course-preset-list { display: grid; gap: 8px; }
+.course-preset {
+  position: relative; display: grid; grid-template-columns: 20px 1fr auto; gap: 4px 12px;
+  align-items: center; border-radius: 10px; padding: 11px 13px;
+  background: var(--bk-surface); border: 1px solid var(--bk-line); cursor: pointer;
+}
+/* 라디오 점은 직접 그린다 — 시안의 20px 원형(160:1198). */
+.course-preset::before {
+  content: ''; grid-row: 1 / span 2; width: 20px; height: 20px; border-radius: 10px;
+  border: 2px solid var(--bk-line); background: var(--bk-surface);
+}
+.course-preset[data-selected] { background: var(--bk-accent-tint); border: 2px solid var(--bk-accent); padding: 10px 12px; }
+.course-preset[data-selected]::before { border-color: var(--bk-accent); box-shadow: inset 0 0 0 3px var(--bk-surface), inset 0 0 0 10px var(--bk-accent); }
+.course-preset b { grid-column: 2; font-size: 13px; font-weight: 700; }
+.course-preset em { grid-column: 2; font-style: normal; font-size: 10px; line-height: 1.4; color: var(--bk-ink-soft); }
+.course-preset-mark {
+  grid-column: 3; grid-row: 1; border-radius: 11px; padding: 5px 12px;
+  background: var(--bk-accent); color: var(--bk-ink); font-size: 9px; font-weight: 700;
+}
+
+.course-policy-caution {
+  display: grid; gap: 7px; border-radius: 10px; padding: 11px 13px;
+  background: var(--bk-primary-tint); border: 1px dashed color-mix(in srgb, var(--bk-primary) 40%, transparent);
+}
+.course-policy-caution b { font-size: 11px; font-weight: 700; color: var(--bk-primary); }
+.course-policy-caution ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.course-policy-caution li { font-size: 9px; line-height: 1.5; color: var(--bk-ink); }
+.course-policy-caution li::before { content: '· '; }
+.course-policy-caution small { font-size: 8px; color: var(--bk-ink-soft); overflow-wrap: anywhere; }
+
+.course-policy-legacy {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-radius: 10px; padding: 11px 13px; cursor: pointer;
+  background: var(--bk-surface); border: 1px solid var(--bk-line);
+}
+.course-policy-legacy span { display: grid; gap: 3px; }
+.course-policy-legacy b { font-size: 12px; font-weight: 700; }
+.course-policy-legacy em { font-style: normal; font-size: 9px; color: var(--bk-ink-soft); }
+/* 토글 — 시안 160:1222. 켜면 직접 입력한 기준이 프리셋보다 우선한다. */
+.course-policy-legacy i {
+  flex: none; position: relative; width: 54px; height: 28px; border-radius: 14px;
+  background: var(--bk-inset); transition: background .15s ease;
+}
+.course-policy-legacy i::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+  border-radius: 11px; background: var(--bk-surface); transition: transform .15s ease;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--bk-ink) 25%, transparent);
+}
+.course-policy-legacy[data-selected] i { background: var(--bk-primary); }
+.course-policy-legacy[data-selected] i::after { transform: translateX(26px); }
+@media (prefers-reduced-motion: reduce) { .course-policy-legacy i, .course-policy-legacy i::after { transition: none; } }
+
+/* 등록·수정 폼 — 시안 프레임이 없어 밀리터리 토큰으로 새로 맞춘 화면 */
+.course-form-title { font-size: 15px; font-weight: 800; color: var(--bk-ink); padding: 0; }
+.course-form-error { font-size: 11px; font-weight: 700; color: var(--bk-alert); }
+.course-picker-matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.course-picker-matches button { width: 100%; text-align: left; font-size: 11px; }
+
+/* 요약·기록·설정 세그먼트 — Figma 160:1077 */
+.course-segment {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0;
+  padding: 4px; border-radius: 20px; background: var(--bk-inset);
+}
+.course-segment button {
+  min-height: 32px; border: 0; border-radius: 16px; background: transparent;
+  font-size: 12px; font-weight: 500; color: var(--bk-ink-soft); cursor: pointer;
+}
+.course-segment button[aria-selected="true"] {
+  background: var(--bk-surface); color: var(--bk-primary); font-weight: 700;
+  box-shadow: 0 1px 1.5px color-mix(in srgb, var(--bk-ink) 12%, transparent);
+}
+
+/* 등록 폼의 반영비율 입력 — 시안 462:4 기준 */
+.course-weight-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.course-weight-rows li { display: grid; grid-template-columns: minmax(0, 1fr) 104px 36px; gap: 8px; align-items: center; }
+.course-weight-value { position: relative; display: block; }
+/* .bk-input 의 padding 축약형을 이기려면 .dex-world 까지 붙여야 한다. */
+.dex-world .course-weight-value input {
+  padding-right: 30px; text-align: right;
+  appearance: textfield; -moz-appearance: textfield;   /* 스피너가 % 글자를 덮었다 */
+}
+.dex-world .course-weight-value input::-webkit-outer-spin-button,
+.dex-world .course-weight-value input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.course-weight-value i {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  font-style: normal; font-size: 11px; font-weight: 700; color: var(--bk-ink-soft); pointer-events: none;
+}
+.course-weight-remove {
+  min-width: 36px; min-height: 36px; border-radius: 10px; font-size: 18px; line-height: 1;
+  background: var(--bk-surface); border: 1px solid var(--bk-line); color: var(--bk-ink-soft);
+}
+.course-weight-foot { display: grid; gap: 8px; }
+.course-weight-setup .course-weight-band { margin: 0; }
+.course-weight-band[data-state="done"] { background: var(--bk-primary-tint); border-color: var(--bk-grass-2); }
+.course-weight-band[data-state="done"] b { color: var(--bk-info); }
+.course-weight-band[data-state="over"] { background: var(--bk-accent-tint); border-color: var(--bk-alert); }
+.course-weight-band[data-state="over"] b { color: var(--bk-alert); }
+@media (max-width: 380px) {
+  .course-weight-rows li { grid-template-columns: minmax(0, 1fr) 88px 36px; }
+}
+
+/* 준비 중 자리 — 시안엔 있지만 받쳐 줄 기능이 없는 칸 */
+.course-soon-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-radius: 10px; padding: 11px 13px; text-decoration: none;
+  background: var(--bk-surface); border: 1px dashed var(--bk-line);
+}
+.course-soon-row span:first-child { display: grid; gap: 3px; }
+.course-soon-row b { font-size: 12px; font-weight: 700; color: var(--bk-ink); }
+.course-soon-row em { font-style: normal; font-size: 9px; color: var(--bk-ink-soft); }
+.course-soon-badge {
+  flex: none; border-radius: 11px; padding: 5px 12px; font-size: 9px; font-weight: 700;
+  background: var(--bk-inset); color: var(--bk-ink-soft);
+}
+
+/* 목표 플랜 — Figma 160:986 */
+.course-plan-open {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  border-radius: 12px; padding: 13px; text-align: left;
+  background: var(--bk-surface); border: 1px solid var(--bk-line);
+}
+.course-plan-open span:first-child { display: grid; gap: 3px; }
+.course-plan-open b { font-size: 13px; font-weight: 700; color: var(--bk-ink); }
+.course-plan-open em { font-style: normal; font-size: 9px; color: var(--bk-ink-soft); }
+
+.course-plan { display: grid; gap: 12px; }
+.course-plan-head {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin: 0;
+  border-radius: 12px; padding: 14px; background: var(--bk-primary); color: var(--bk-primary-ink);
+}
+.course-plan-head[data-state="hard"] { background: var(--bk-board-deep); }
+.course-plan-head b { grid-column: 1; font-size: 12px; font-weight: 700; opacity: .9; }
+.course-plan-badge {
+  grid-column: 2; grid-row: 1; justify-self: end; border-radius: 11px; padding: 4px 11px;
+  background: color-mix(in srgb, var(--bk-primary-ink) 22%, transparent);
+  font-size: 9px; font-weight: 700;
+}
+.course-plan-head strong { grid-column: 1; font-size: 34px; font-weight: 800; line-height: 1.1; }
+.course-plan-head em { grid-column: 2; grid-row: 2; align-self: end; font-style: normal; font-size: 11px; font-weight: 700; }
+.course-plan-head u { grid-column: 1 / -1; text-decoration: none; font-size: 10px; opacity: .85; }
+.course-plan-head i { grid-column: 1 / -1; font-style: normal; font-size: 9px; opacity: .75; }
+
+.course-plan-body { display: grid; gap: 8px; }
+.course-plan-body h4 { font-size: 13px; font-weight: 700; }
+.course-plan-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.course-plan-rows li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px;
+  border-radius: 10px; padding: 11px 13px; background: var(--bk-surface); border: 1px solid var(--bk-line);
+}
+.course-plan-rows li[data-assumed] { background: var(--bk-accent-tint); border-color: var(--bk-accent); }
+.course-plan-rows b { font-size: 13px; font-weight: 700; }
+.course-plan-rows em { grid-column: 1; font-style: normal; font-size: 9px; color: var(--bk-ink-soft); }
+.course-plan-rows strong { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 20px; font-weight: 800; }
+.course-plan-rows u { text-decoration: none; font-size: 10px; font-weight: 700; color: var(--bk-ink-soft); }
+.course-plan-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--bk-inset); overflow: hidden; }
+.course-plan-bar i { display: block; height: 100%; border-radius: 4px; background: var(--bk-primary); }
+.course-plan-verdict { margin: 0; border-radius: 10px; padding: 13px; font-size: 11px; line-height: 1.6; }
+.course-plan-verdict[data-state="met"] { background: var(--bk-primary-tint); color: var(--bk-info); }
+.course-plan-verdict[data-state="hard"] { background: var(--bk-accent-tint); color: var(--bk-accent-ink); }
+.course-plan-assumptions { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.course-plan-assumptions li { font-size: 9px; line-height: 1.6; color: var(--bk-ink-soft); }
+.course-plan-assumptions li::before { content: '· '; }
+.course-plan-goals { display: grid; gap: 6px; }
+
+/* 상대평가인데 분포 근거가 없을 때 — 확정된 사실과 다음 행동만 알려 준다 */
+.course-relative-hint {
+  display: grid; gap: 6px; text-align: left; margin-top: 10px;
+  border-radius: 10px; padding: 11px 13px;
+  background: var(--bk-surface-2); border: 1px solid var(--bk-line);
+}
+.course-relative-hint p { margin: 0; font-size: 10px; line-height: 1.6; color: var(--bk-ink-soft); }
+.course-relative-hint b { font-weight: 700; color: var(--bk-ink); }

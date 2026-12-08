@@ -351,3 +351,25 @@
 .people-card-basic{font-size:.72rem;color:var(--bk-board);overflow-wrap:anywhere}
 .connection-empty-caption{left:32px;top:72px}
 @media(max-width:600px){.connection-wood-frame{padding:5px;border-radius:4px}.people-board-bar{grid-template-columns:minmax(0,1fr) auto}.people-page .board-place-overlay{top:13px;right:13px;min-height:36px;padding:.45rem .6rem;font-size:.74rem}.person-placement-dialog{padding:1rem}.person-placement-list{grid-template-columns:repeat(2,minmax(0,1fr))}.person-placement-item .people-character-portrait{height:100px}.connection-empty-caption{left:24px;top:75px}.people-card-basic{font-size:.66rem}}
+
+/* --------------------------------------------------------------------------
+ *  보드 도구 바 · 압정 기울기 — Figma 160:1255 (M · 보드)
+ *  시안의 떠 있는 둥근 도구 바(160:1383)와 실 색 스와치(160:1385~160:1389).
+ * -------------------------------------------------------------------------- */
+.connection-toolbar.notebook-toolbar{flex-wrap:wrap;padding:.4rem .6rem;border:1px solid var(--bk-line);border-bottom:1px solid var(--bk-line);border-radius:20px;background:var(--bk-surface);box-shadow:0 4px 6px color-mix(in srgb, var(--bk-ink) 20%, transparent)}
+.notebook-thread-swatches{display:flex;align-items:center;gap:.35rem;margin:0;padding:0 0 0 .6rem;border:0;border-left:1px solid var(--bk-line)}
+.notebook-thread-swatches legend{float:left;padding:0 .4rem 0 0;font-size:.72rem;font-weight:700;color:var(--bk-ink-soft)}
+.notebook-thread-swatches label{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:16px;cursor:pointer;overflow:hidden;white-space:nowrap;text-indent:-999px}
+.notebook-thread-swatches label[data-selected]{box-shadow:inset 0 0 0 2px var(--bk-primary)}
+.notebook-thread-swatches input{position:absolute;width:1px;height:1px;opacity:0}
+.notebook-thread-swatches input:focus-visible+span{outline:2px solid var(--bk-primary);outline-offset:2px}
+.notebook-thread-swatches span{width:20px;height:20px;border-radius:10px;border:1px solid;text-indent:0}
+.notebook-thread-swatches:disabled{opacity:.5}
+
+/* 압정으로 눌러 붙인 느낌 — 카드마다 조금씩 다른 각도. 끌어 옮길 때는 수평으로 돌아온다. */
+.connection-node{transform:rotate(var(--board-tilt,0deg));transform-origin:50% 8px}
+.connection-node:nth-of-type(3n+1){--board-tilt:3deg}
+.connection-node:nth-of-type(3n+2){--board-tilt:-2deg}
+.connection-node:nth-of-type(3n){--board-tilt:2deg}
+.connection-node:has(.connection-card:active),.connection-node:has(.connection-card[aria-pressed=true]){--board-tilt:0deg}
+@media(prefers-reduced-motion:reduce){.connection-node{--board-tilt:0deg}}
