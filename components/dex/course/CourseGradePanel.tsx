@@ -76,6 +76,13 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
   /** 수정 버튼 없이 값을 눌러 바로 고치는 경로. 평가항목 구성은 그대로 두고 점수·상태만 바꾼다. */
   async function commitAssessment(id: string, change: { score?: string; status?: CourseAssessment['result']['status'] }) {
     if (!record) return;
+    if (change.status === 'graded') {
+      const current = record.assessments.find(item => item.id === id);
+      if (current && confirmedScore(current.result) === undefined) {
+        setError('점수를 먼저 입력하면 점수 확정으로 바뀌어요.');
+        return;
+      }
+    }
     const grade: CourseGradeRecord = {
       ...record,
       assessments: record.assessments.map(item => {
@@ -87,8 +94,9 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
           return { ...item, result: { status: 'graded' as const, score: Number(typed) } };
         }
         const status = change.status ?? item.result.status;
+        // '점수 확정' 은 점수가 있을 때만 성립한다. 점수 없이 0 을 박으면 상실로 잡혀 HP 가 떨어진다.
         return { ...item, result: status === 'graded'
-          ? { status: 'graded' as const, score: confirmedScore(item.result) ?? 0 }
+          ? { status: 'graded' as const, score: confirmedScore(item.result)! }
           : { status } };
       }),
     };
@@ -196,7 +204,7 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
             <input type="number" inputMode="decimal" aria-label={`${item.name} 점수`} placeholder="—"
               min="0" max={item.maxScore} step="any" disabled={busy}
               value={typing ?? (score === undefined ? '' : String(score))}
-              onChange={event => setScoreDraft(previous => ({ ...previous, [item.id]: event.target.value }))}
+              onChange={event => { setError(''); setScoreDraft(previous => ({ ...previous, [item.id]: event.target.value })); }}
               onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
               onBlur={() => {
                 if (typing === undefined) return;
@@ -210,6 +218,7 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
         </li>;
       })}</ul>
 
+      {error && <p role="alert" className="course-form-error">{error}</p>}
       <p className="course-save-hint">입력하면 바로 저장돼요 · 예측과 목표는 기록을 바꾸지 않아요</p>
       {/* 시안 160:1131 의 결석·지각 카운터는 출석 기록 모델이 없어 준비 중으로 보낸다. */}
       <Link href="/dex/soon?feature=attendance&from=/dex/course" className="course-soon-row">

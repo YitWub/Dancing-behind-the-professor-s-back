@@ -95,6 +95,11 @@ export function CourseGoalPlan({ subject, onClose }: { subject: CourseSubject; o
       <i>지금 확보 {secured === null ? '—' : n1(secured)}</i>
     </p>
 
+    {record.method === 'relative' && <p className="course-relative-hint">
+      <b>이 과목은 상대평가예요.</b> 아래 숫자는 <b>절대 기준 환산 점수</b>라서, 요약의 등급 예측과는 다른 이야기예요.
+      실제 등급은 다른 사람의 점수에 따라 갈려요. 여기서는 “몇 점을 더 받아야 하는지”만 봐 주세요.
+    </p>}
+
     {strategies.length > 1 && <div className="bk-chip-row" role="group" aria-label="전략 선택">
       {strategies.map(item => <button key={item.id} type="button" aria-pressed={strategy?.id === item.id}
         onClick={() => setStrategyId(item.id)}>{item.label}</button>)}
@@ -133,7 +138,7 @@ export function CourseGoalPlan({ subject, onClose }: { subject: CourseSubject; o
         <li>남은 평가 {remaining.length}개를 모두 응시한다고 봤어요.</li>
         <li>채점 대기 중인 점수는 아직 확보로 치지 않았어요.</li>
         <li>{strategy?.assume ? `${strategy.assume.name}은(는) 만점을 받는다고 가정했어요.` : '남은 평가의 득점률을 모두 같게 뒀어요.'}</li>
-        <li>절대평가 기준({goal} = {target}점)으로 계산했어요. 상대평가 과목은 실제 등급이 달라질 수 있어요.</li>
+        <li>절대 기준({goal} = {target}점)으로 계산했어요. {record.method === 'relative' ? '상대평가 과목이라 실제 등급은 이 점수와 다를 수 있어요.' : ''}</li>
       </ul>
       <p className="bk-note">여기 숫자는 예측이에요. 기록을 바꾸지 않아요.</p>
     </details>
