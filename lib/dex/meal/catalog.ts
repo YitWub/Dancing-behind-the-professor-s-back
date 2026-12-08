@@ -52,26 +52,32 @@ function validItem(value:unknown):value is MealItem {
     &&(v.price===null||typeof v.price==='number'&&Number.isFinite(v.price)&&v.price>=0)&&(v.kcal===null||typeof v.kcal==='number'&&Number.isFinite(v.kcal)&&v.kcal>=0)
     &&(v.imageUrl==null||typeof v.imageUrl==='string')&&(v.imageSourceUrl==null||typeof v.imageSourceUrl==='string');
 }
-/** 기존 읽기 전용 status API를 재사용한다. 외부 수집·mock 폴백·개인 저장 없음. */
-export async function readOfferings(query:MealCatalogQuery,options:{signal?:AbortSignal;fetcher?:typeof fetch}={}) {
+function validCrawl(value:unknown):value is CrawlResult {
+  const crawl=value as CrawlResult;
+  return !!crawl&&typeof crawl.ok==='boolean'&&typeof crawl.source==='string'&&typeof crawl.fetchedAt==='string'&&Array.isArray(crawl.items)&&crawl.items.every(validItem);
+}
+/** 기존 읽기 전용 status API를 재사용한다. 외부 수집·mock 폴백·개인 저장 없음. fresh: 방금 수집 응답으로 받은 그 날짜 식단. */
+export async function readOfferings(query:MealCatalogQuery,options:{signal?:AbortSignal;fetcher?:typeof fetch;fresh?:CrawlResult}={}) {
   try {
     if(!isIsoDate(query.date))throw Error('올바른 날짜를 선택해 주세요.');
     const response=await (options.fetcher??fetch)('/api/meals/status?date='+encodeURIComponent(query.date),{cache:'no-store',signal:options.signal});
     if(!response.ok)throw Error('저장된 식단 조회에 실패했습니다.');
     const body:unknown=await response.json();
     if(!body||typeof body!=='object'||!('ok'in body)||body.ok!==true||!('data'in body))throw Error('식단 응답을 확인할 수 없습니다.');
-    const crawl=body.data as CrawlResult;
-    if(!crawl||typeof crawl.ok!=='boolean'||typeof crawl.source!=='string'||typeof crawl.fetchedAt!=='string'||!Array.isArray(crawl.items)||!crawl.items.every(validItem))throw Error('저장된 식단 형식 확인이 필요합니다.');
+    let crawl:Parameters<typeof adaptMealCatalog>[0]=body.data as CrawlResult;
+    if(!validCrawl(crawl))throw Error('저장된 식단 형식 확인이 필요합니다.');
+    // A serverless deploy cannot store its crawl, so the menus just fetched stand in when the stored data lacks this date.
+    if(options.fresh&&!crawl.items.some(item=>item.date===query.date))crawl={...options.fresh,availableDates:crawl.availableDates};
     return {ok:true as const,value:await adaptMealCatalog(crawl,query)};
   }catch(error){return {ok:false as const,error:{message:error instanceof Error?error.message:'식단 조회에 실패했습니다. 자동으로 재수집하지 않습니다.'}};}
 }
 
 /** Asks the server to crawl the official menu for one date (POST /api/meals/sync). On failure the stored snapshot stays and is still read. */
-export async function requestMealSync(date:string,options:{signal?:AbortSignal;fetcher?:typeof fetch}={}):Promise<{ok:true}|{ok:false;error:string}>{
+export async function requestMealSync(date:string,options:{signal?:AbortSignal;fetcher?:typeof fetch}={}):Promise<{ok:true;crawl?:CrawlResult}|{ok:false;error:string}>{
   try{
     const response=await (options.fetcher??fetch)('/api/meals/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date}),cache:'no-store',signal:options.signal});
     const body:unknown=await response.json().catch(()=>null);
-    if(body&&typeof body==='object'&&'ok'in body&&body.ok===true)return {ok:true};
+    if(body&&typeof body==='object'&&'ok'in body&&body.ok===true){const crawl=(body as {data?:{crawl?:unknown}}).data?.crawl;return validCrawl(crawl)?{ok:true,crawl}:{ok:true};}
     return {ok:false,error:'학교 식단을 새로 가져오지 못했어요. 저장된 식단을 보여 드려요.'+(body&&typeof body==='object'&&'error'in body&&typeof body.error==='string'?' ('+body.error+')':'')};
   }catch{return {ok:false,error:'학교 식단을 새로 가져오지 못했어요. 저장된 식단을 보여 드려요.'};}
 }

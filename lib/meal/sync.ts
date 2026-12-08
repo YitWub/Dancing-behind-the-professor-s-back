@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, basename, resolve, sep } from 'node:path';
 import type { CafeteriaInfo, CrawlResult, MealItem, Cafeteria, MealTime } from '../types.ts';
 import { isIsoDate } from '../datetime.ts';
@@ -72,7 +73,8 @@ export async function synchronizeMeals(options:SyncOptions,harvest:()=>Promise<H
   const preview=!!options.outPath;
   if(options.outPath){const output=resolve(options.outPath);if(output.startsWith(root+sep)||['meals.json','meal-photo-db.json'].some(name=>output===join(options.rootDir,'data',name)))throw Error('--out은 운영 저장소·기존 식단과 다른 임시 경로를 사용하세요.');}
   if(options.dates.some(date=>!isIsoDate(date)))throw Error('잘못된 수집 날짜');
-  if(!preview&&(process.env.VERCEL||process.env.AWS_LAMBDA_FUNCTION_NAME))throw Error('현재 파일 저장 어댑터는 비영구 서버리스 실행을 지원하지 않습니다. 영구 저장소를 먼저 연결하세요.');
+  // On serverless only an explicitly temporary root runs (the sync route's per-request crawl); nothing there is mistaken for persistence.
+  if(!preview&&(process.env.VERCEL||process.env.AWS_LAMBDA_FUNCTION_NAME)&&!root.startsWith(tmpdir()+sep))throw Error('현재 파일 저장 어댑터는 비영구 서버리스 실행을 지원하지 않습니다. 영구 저장소를 먼저 연결하세요.');
   const release=preview?()=>{}:acquireMealLock(root);
   if(!release)return {ok:false,source:SOURCE,fetchedAt:new Date().toISOString(),items:[],error:'다른 수집이 진행 중입니다. 기존 데이터를 유지합니다.'};
   let staging:string|null=null;

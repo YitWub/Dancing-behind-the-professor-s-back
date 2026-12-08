@@ -4,6 +4,7 @@ import { Card } from '@/components/ui';
 import { useDexDocument } from '@/components/dex/scaffold/useDexDocument';
 import { getBrowserRepository } from '@/lib/dex/storage/browser';
 import type { CollectResult, Result } from '@/lib/dex/core/types';
+import type { CrawlResult } from '@/lib/types';
 import { readOfferings, requestMealSync, mealCoverageMessage, CAFETERIA_NAMES, MEAL_TIME_NAMES } from '@/lib/dex/meal/catalog';
 import type { CatalogOffering, MealCatalog } from '@/lib/dex/meal/catalog';
 import type { Cafeteria, MealTime } from '@/lib/dex/meal/types';
@@ -35,6 +36,7 @@ export function MealExplore({initialDate,initialTab='collection'}:{initialDate:s
   const [nonce,setNonce]=useState(0);
   const [syncNote,setSyncNote]=useState('');
   const crawl=useRef<string|null>(initialDate); // date to crawl before the next read: today on first visit, then the '선택 날짜 조회' date
+  const fetched=useRef(new Map<string,CrawlResult>()); // menus a serverless deploy crawled but could not store, kept across tab switches
   const [busy,setBusy]=useState<string|null>(null);
   const [failed,setFailed]=useState<Set<string>>(()=>new Set());
   const [feedback,setFeedback]=useState<{result:Result<CollectResult>;name:string;visitCount?:number;notices:GameNotice[]}|null>(null);
@@ -55,8 +57,9 @@ export function MealExplore({initialDate,initialTab='collection'}:{initialDate:s
         const synced=await requestMealSync(date,{signal:controller.signal});
         if(!alive)return; // an aborted run keeps crawl.current, so the re-run crawls again
         crawl.current=null;setSyncNote(synced.ok?'':synced.error);
+        if(synced.ok&&synced.crawl)fetched.current.set(date,synced.crawl);
       }
-      const result=await readOfferings({date},{signal:controller.signal});
+      const result=await readOfferings({date},{signal:controller.signal,fresh:fetched.current.get(date)});
       if(!alive)return;
       setCatalog(result.ok?result.value:null);setCatalogError(result.ok?'':result.error.message);setReading(false);
     })();
