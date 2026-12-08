@@ -16,11 +16,6 @@ export const COMING_SOON = {
     reason: '결석·지각을 세는 기능이 아직 없어요.',
     detail: '지금은 ‘출석’을 평가항목 중 하나로만 적을 수 있어요. 결석 1회·지각 3회 같은 환산 규칙을 쓰려면 출석 기록을 따로 저장해야 해요.',
   },
-  'goal-plan': {
-    title: '목표 플랜',
-    reason: '목표 플랜만 따로 보는 화면이 아직 없어요.',
-    detail: '목표 학점과 남은 점수는 과목 요약의 ‘나의 목표 학점’ 칸에서 볼 수 있어요. 시안의 전용 화면은 아직 만들지 않았어요.',
-  },
 } as const;
 
 export type ComingSoonKey = keyof typeof COMING_SOON;

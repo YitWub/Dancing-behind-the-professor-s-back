@@ -11,6 +11,7 @@ import { CollectionArtwork } from '../common/CollectionArtwork';
 import './course.css';
 import { CourseGradePanel } from './CourseGradePanel';
 import { CourseSummary } from './CourseSummary';
+import { CourseGoalPlan } from './CourseGoalPlan';
 import type { CourseGradeRecord } from '@/lib/dex/course/grade-record';
 import { ASSESSMENT_NAMES } from '@/lib/dex/course/grade-record';
 import { validateCourseGrade } from '@/lib/dex/core/validation';
@@ -45,6 +46,7 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
   const [tab, setTab] = useState<CourseTab>('summary');
+  const [plan, setPlan] = useState(false);
   const pending = useRef(false);
   const request = useRef<{ payload: string; id: string; date: string } | null>(null);
   const editTarget = useRef<CourseEntry | undefined>(undefined);
@@ -69,6 +71,7 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
     editTarget.current = nextMode === 'edit' ? entries.find(entry => entry.id === id) : undefined;
     select(id);
     setMode(nextMode);
+    setPlan(false);
     setFailure('');
     request.current = null;
   }
@@ -248,15 +251,17 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
               }}>{label}</button>)}
           </div>
           <div id="course-seg-panel" role="tabpanel" aria-labelledby={'course-seg-' + tab}>
-            {tab === 'summary' && <>
-              <CourseSummary key={"summary:" + selected.id} subject={selected.subject} />
-              <CourseReviewPanel key={selected.id} entry={selected} busy={busy} onSave={saveReview} />
-            </>}
+            {tab === 'summary' && (plan
+              ? <CourseGoalPlan key={"plan:" + selected.id} subject={selected.subject} onClose={() => setPlan(false)} />
+              : <>
+                <CourseSummary key={"summary:" + selected.id} subject={selected.subject} />
+                <button type="button" className="course-plan-open" onClick={() => setPlan(true)}>
+                  <span><b>필요 점수 전략 보기</b><em>목표까지 남은 점수를 평가별로 나눠 봐요</em></span>
+                  <span aria-hidden="true">›</span>
+                </button>
+                <CourseReviewPanel key={selected.id} entry={selected} busy={busy} onSave={saveReview} />
+              </>)}
             {tab === 'record' && <CourseGradePanel key={"grade:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} />}
-            {tab === 'summary' && <Link href="/dex/soon?feature=goal-plan&from=/dex/course" className="course-soon-row">
-              <span><b>목표 플랜</b><em>목표까지 남은 점수를 따로 보는 화면</em></span>
-              <span className="course-soon-badge">준비 중</span>
-            </Link>}
             {tab === 'settings' && <CourseGradePanel key={"settings:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} view="settings" />}
           </div>
         </article>}

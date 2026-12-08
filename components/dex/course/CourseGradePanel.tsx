@@ -33,6 +33,8 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
   const canResetRelative = record?.method === 'relative' && (record.relative || record.assessments.some(item => item.statistics));
   const [draft, setDraft] = useState<Draft>();
   const [error, setError] = useState('');
+  /** 점수 칸에 타이핑 중인 값. 칸을 벗어나거나 Enter 를 누를 때만 저장한다. */
+  const [scoreDraft, setScoreDraft] = useState<Record<string, string>>({});
   function start() {
     setError('');
     setDraft({
@@ -71,6 +73,35 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
     if (await onSave(current.entry, grade)) setDraft(undefined);
   }
 
+  /** 수정 버튼 없이 값을 눌러 바로 고치는 경로. 평가항목 구성은 그대로 두고 점수·상태만 바꾼다. */
+  async function commitAssessment(id: string, change: { score?: string; status?: CourseAssessment['result']['status'] }) {
+    if (!record) return;
+    const grade: CourseGradeRecord = {
+      ...record,
+      assessments: record.assessments.map(item => {
+        if (item.id !== id) return item;
+        if (change.score !== undefined) {
+          const typed = change.score.trim();
+          // 점수를 지우면 '평가 예정' 으로 되돌린다. 점수를 넣으면 그 자체로 확정이다.
+          if (!typed) return { ...item, result: { status: 'planned' as const } };
+          return { ...item, result: { status: 'graded' as const, score: Number(typed) } };
+        }
+        const status = change.status ?? item.result.status;
+        return { ...item, result: status === 'graded'
+          ? { status: 'graded' as const, score: confirmedScore(item.result) ?? 0 }
+          : { status } };
+      }),
+    };
+    try {
+      validateCourseGrade(grade);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '점수를 확인해 주세요.');
+      return;
+    }
+    setError('');
+    await onSave(entry, grade);
+  }
+
   async function saveSettings(method: CourseGradeRecord['method'], fields: FormData) {
     setError('');
     const grade: CourseGradeRecord = {
@@ -95,7 +126,7 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
   return <section className="course-detail-section">
     <header className="course-detail-header">
       <h3>성적 기록</h3>
-      {!draft && <button type="button" className="course-detail-action" disabled={busy} onClick={start}>{record ? '수정' : '성적 입력'}</button>}
+      {!draft && <button type="button" className="course-detail-action" disabled={busy} onClick={start}>{record ? '항목 편집' : '성적 입력'}</button>}
     </header>
     {draft && <p aria-live="polite">반영비율 {Number.isFinite(total) ? `${total}% / 100%` : '확인 필요'}
       {total > 100 && ' · 100% 초과'}
@@ -152,12 +183,27 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
         const converted = score === undefined || !(item.maxScore > 0) ? undefined
           : Math.round((score / item.maxScore) * item.weightPercent * 10) / 10;
         const fill = converted === undefined ? 0 : Math.max(0, Math.min(100, (converted / item.weightPercent) * 100));
+        const typing = scoreDraft[item.id];
         return <li key={item.id} className="course-assessment-card" data-settled={score === undefined ? undefined : ''}>
           <strong>{item.name}</strong>
           <em>반영 {item.weightPercent}%</em>
-          <span className="course-assessment-state" data-settled={score === undefined ? undefined : ''}>{SCORE_STATES[item.result.status]}</span>
+          <select className="course-assessment-state" data-settled={score === undefined ? undefined : ''}
+            aria-label={`${item.name} 점수 상태`} disabled={busy} value={item.result.status}
+            onChange={event => void commitAssessment(item.id, { status: event.target.value as CourseAssessment['result']['status'] })}>
+            {Object.entries(SCORE_STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
           <span className="course-assessment-score" data-settled={score === undefined ? undefined : ''}>
-            {score === undefined ? '점수 미입력' : `${score} / ${item.maxScore}`}
+            <input type="number" inputMode="decimal" aria-label={`${item.name} 점수`} placeholder="—"
+              min="0" max={item.maxScore} step="any" disabled={busy}
+              value={typing ?? (score === undefined ? '' : String(score))}
+              onChange={event => setScoreDraft(previous => ({ ...previous, [item.id]: event.target.value }))}
+              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
+              onBlur={() => {
+                if (typing === undefined) return;
+                setScoreDraft(previous => { const next = { ...previous }; delete next[item.id]; return next; });
+                void commitAssessment(item.id, { score: typing });
+              }}/>
+            <i aria-hidden="true">/ {item.maxScore}</i>
           </span>
           <span className="course-assessment-bar" aria-hidden="true"><i style={{ width: `${fill}%` }} data-settled={score === undefined ? undefined : ''}/></span>
           <small>{converted === undefined ? `환산 대기 · 미확보 ${item.weightPercent}%` : `환산 ${converted}점`}</small>
