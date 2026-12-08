@@ -36,7 +36,7 @@ export function CourseCollection({ entries, progress, busy, onSelect, onCreate }
   const heading = useRef<HTMLHeadingElement>(null);
   const years = [...new Set([...progress.semesters.map(term => term.year), ...(filters.year ? [Number(filters.year)] : [])])]
     .sort((a, b) => b - a);
-  const input = 'block w-full min-w-0 rounded border p-2';
+  const input = 'bk-input';
   const options = (labels: Record<string, string>) =>
     Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 

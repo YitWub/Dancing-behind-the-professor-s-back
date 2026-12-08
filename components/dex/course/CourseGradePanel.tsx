@@ -12,16 +12,18 @@ type DraftItem = Omit<CourseAssessment, 'weightPercent' | 'maxScore' | 'result'>
   weight: string; max: string; score: string; status: CourseAssessment['result']['status'];
 };
 type Draft = { entry: CourseEntry; method: CourseGradeRecord['method']; items: DraftItem[] };
-const input = 'block w-full min-w-0 rounded border p-2';
+const input = 'bk-input';
 
 function newAssessment(): DraftItem {
   return { id: crypto.randomUUID(), name: '', weight: '', max: '100', score: '', status: 'planned' };
 }
 
-export function CourseGradePanel({ entry, busy, onSave }: {
+export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
   entry: CourseEntry;
   busy: boolean;
   onSave: (entry: CourseEntry, grade?: CourseGradeRecord) => Promise<boolean>;
+  /** Figma 160:1071 기록 탭 / 160:1172 설정 탭. 설정은 평가항목을 건드리지 않는다. */
+  view?: 'record' | 'settings';
 }) {
   const record = entry.subject.gradeRecord;
   const cohortKey = JSON.stringify(record?.relative);
@@ -68,9 +70,27 @@ export function CourseGradePanel({ entry, busy, onSave }: {
     if (await onSave(current.entry, grade)) setDraft(undefined);
   }
 
+  async function saveSettings(method: CourseGradeRecord['method'], fields: FormData) {
+    setError('');
+    const grade: CourseGradeRecord = {
+      method,
+      relative: readRelative(fields, record?.relative),
+      assessments: record?.assessments ?? [],
+    };
+    try {
+      validateCourseGrade(grade);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '평가 기준을 확인해 주세요.');
+      return;
+    }
+    await onSave(entry, grade);
+  }
+
   const total = assessmentWeight(draft
     ? draft.items.map(item => ({ weightPercent: Number(item.weight) }))
     : record?.assessments ?? []);
+  if (view === 'settings') return <CourseGradeSettings entry={entry} busy={busy} error={error} onSave={saveSettings} />;
+
   return <section className="course-detail-section">
     <header className="course-detail-header">
       <h3>성적 기록</h3>
@@ -162,5 +182,36 @@ export function CourseGradePanel({ entry, busy, onSave }: {
         }}>성적 초기화</button>
       </div>
     </div>}
+  </section>;
+}
+
+/** Figma 160:1172 설정 탭 — 평가 방식과 ERICA 공식 기준만 바꾸는 화면. */
+function CourseGradeSettings({ entry, busy, error, onSave }: {
+  entry: CourseEntry; busy: boolean; error: string;
+  onSave: (method: CourseGradeRecord['method'], fields: FormData) => Promise<void>;
+}) {
+  const record = entry.subject.gradeRecord;
+  const [method, setMethod] = useState<CourseGradeRecord['method']>(record?.method ?? 'unknown');
+  return <section className="course-detail-section">
+    <header className="course-detail-header"><h3>평가 기준 설정</h3></header>
+    <form className="bk-form" onSubmit={event => { event.preventDefault(); if (!busy) void onSave(method, new FormData(event.currentTarget)); }}>
+      <fieldset disabled={busy} className="bk-form">
+        <fieldset className="course-method-chips">
+          <legend>평가 방식</legend>
+          {Object.entries(GRADING_METHODS).map(([key, label]) => <label key={key} data-selected={method === key ? '' : undefined}>
+            <input type="radio" name="course-grading-method" value={key} checked={method === key}
+              onChange={() => setMethod(key as CourseGradeRecord['method'])}/>{label}
+          </label>)}
+        </fieldset>
+        <p className="course-absolute-preview">
+          <b>{method === 'absolute' ? '절대평가 기준' : '절대평가를 고르면'}</b>
+          <span>{Object.entries(GRADE_CUTOFFS).map(([grade, cut]) => `${grade} ${cut}`).join(' · ')}</span>
+        </p>
+        <div hidden={method !== 'relative'}><RelativeFields relative={record?.relative} /></div>
+        {error && <p role="alert" className="course-form-error">{error}</p>}
+        <div className="bk-form-actions"><button className="dex-button" type="submit">{busy ? '저장 중…' : '평가 기준 저장'}</button></div>
+      </fieldset>
+    </form>
+    <p className="bk-form-note">평가항목과 점수는 ‘기록’ 탭에서 관리해요. 이 화면은 평가 기준만 바꿔요.</p>
   </section>;
 }

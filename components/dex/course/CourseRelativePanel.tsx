@@ -7,7 +7,7 @@ import type { CourseAssessment, CourseGradeRecord } from '@/lib/dex/course/grade
 
 const sources = { unconfirmed: '미확인', 'official-guidance': '공식 안내를 보고 입력', assumed: '사용자 가정' } as const;
 const numberFormat = new Intl.NumberFormat('ko', { maximumFractionDigits: 2 });
-const input = 'block w-full min-w-0 rounded border p-2';
+const input = 'bk-input';
 
 function field(fields: FormData, key: string) {
   return String(fields.get(key) ?? '').trim();

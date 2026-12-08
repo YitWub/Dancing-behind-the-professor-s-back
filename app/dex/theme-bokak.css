@@ -828,3 +828,44 @@ dialog.dex-reveal .dex-reveal-close { color: var(--bk-ink-soft); }
 }
 .dex-world .bk-back-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dex-world .bk-back-note { font-size: 8px; line-height: 1.5; color: var(--bk-ink-soft); }
+
+/* ==========================================================================
+ *  폼 입력 공통 — 시안에 전용 프레임이 없는 입력 화면용
+ *  (새 강의 등록 · 성적 입력 · 상대평가 설정 등)
+ *  색/반경/높이는 전부 밀리터리 토큰을 쓰고, 브라우저 기본 테두리는 지운다.
+ * ========================================================================== */
+.dex-world .bk-input {
+  display: block; width: 100%; min-width: 0; min-height: var(--bk-tap-min);
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--bk-surface); border: 1px solid var(--bk-line);
+  color: var(--bk-ink); font-size: 13px; line-height: 1.4;
+}
+.dex-world textarea.bk-input { min-height: 76px; resize: vertical; }
+.dex-world .bk-input:focus-visible { outline: 2px solid var(--bk-primary); outline-offset: 1px; border-color: var(--bk-primary); }
+.dex-world .bk-input:disabled { background: var(--bk-inset); color: var(--bk-ink-soft); }
+.dex-world .bk-input::placeholder { color: var(--bk-ink-soft); }
+/* select 은 기본 화살표를 지우고 같은 글리프를 직접 그린다. */
+.dex-world select.bk-input {
+  appearance: none; padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--bk-ink-soft) 50%),
+                    linear-gradient(135deg, var(--bk-ink-soft) 50%, transparent 50%);
+  background-position: calc(100% - 17px) calc(50% + 1px), calc(100% - 12px) calc(50% + 1px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* 입력 폼의 라벨·구역 — 라벨은 작은 캡션, 구역은 종이 카드 */
+.dex-world .bk-form { display: grid; gap: 12px; }
+.dex-world .bk-form label { display: grid; gap: 6px; font-size: 11px; font-weight: 700; color: var(--bk-ink-soft); }
+.dex-world .bk-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dex-world .bk-fieldset {
+  display: grid; gap: 10px; margin: 0; border-radius: 12px; padding: 13px;
+  background: var(--bk-surface-2); border: 1px solid var(--bk-line);
+}
+.dex-world .bk-fieldset > legend {
+  padding: 0 6px; margin-left: -6px;
+  font-size: var(--bk-label-size); font-weight: 700; color: var(--bk-accent-ink);
+}
+.dex-world .bk-form-note { font-size: 9px; line-height: 1.5; color: var(--bk-ink-soft); }
+.dex-world .bk-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dex-world .bk-form-actions > button { flex: 1; min-width: 120px; min-height: var(--bk-tap-min); border-radius: 12px; font-size: 13px; font-weight: 700; }

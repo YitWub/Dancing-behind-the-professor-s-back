@@ -19,6 +19,9 @@ import { DexPageHeader } from '@/components/dex/common/DexPageHeader';
 import { CourseCollection } from './CourseCollection';
 import { calculateCourseBalance } from '@/lib/dex/course/grade/balance';
 import { useEffect, useRef, useState } from 'react';
+
+type CourseTab = 'summary' | 'record' | 'settings';
+const COURSE_TABS: readonly (readonly [CourseTab, string])[] = [['summary', '요약'], ['record', '기록'], ['settings', '설정']];
 import type { FormEvent } from 'react';
 import { useDexDocument } from '../scaffold/useDexDocument';
 import { getBrowserRepository } from '@/lib/dex/storage/browser';
@@ -35,6 +38,7 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
+  const [tab, setTab] = useState<CourseTab>('summary');
   const pending = useRef(false);
   const request = useRef<{ payload: string; id: string; date: string } | null>(null);
   const editTarget = useRef<CourseEntry | undefined>(undefined);
@@ -197,9 +201,28 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
               <button type="button" className="course-detail-action course-danger" disabled={busy} onClick={() => void remove(selected)}>강의 삭제</button>
             </details>
           </section>
-          <CourseSummary key={"summary:" + selected.id} subject={selected.subject} />
-          <CourseGradePanel key={"grade:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} />
-          <CourseReviewPanel key={selected.id} entry={selected} busy={busy} onSave={saveReview} />
+          {/* Figma 160:1077 — 요약 · 기록 · 설정 세그먼트 */}
+          <div className="course-segment" role="tablist" aria-label="과목 상세 보기">
+            {COURSE_TABS.map(([key, label]) => <button key={key} type="button" role="tab"
+              id={'course-seg-' + key} aria-selected={tab === key} aria-controls="course-seg-panel"
+              tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
+              onKeyDown={event => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                event.preventDefault();
+                const index = COURSE_TABS.findIndex(([id]) => id === tab);
+                const next = COURSE_TABS[(index + (event.key === 'ArrowRight' ? 1 : COURSE_TABS.length - 1)) % COURSE_TABS.length][0];
+                setTab(next);
+                event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('#course-seg-' + next)?.focus();
+              }}>{label}</button>)}
+          </div>
+          <div id="course-seg-panel" role="tabpanel" aria-labelledby={'course-seg-' + tab}>
+            {tab === 'summary' && <>
+              <CourseSummary key={"summary:" + selected.id} subject={selected.subject} />
+              <CourseReviewPanel key={selected.id} entry={selected} busy={busy} onSave={saveReview} />
+            </>}
+            {tab === 'record' && <CourseGradePanel key={"grade:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} />}
+            {tab === 'settings' && <CourseGradePanel key={"settings:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} view="settings" />}
+          </div>
         </article>}
       <CourseCollection progress={progress} entries={entries} busy={busy} onSelect={id => navigate(id)} onCreate={() => navigate(undefined, 'create')} />
     </>}
@@ -216,7 +239,7 @@ function CourseForm({ catalog, record, busy, failure, onSubmit, onCancel }: {
 }) {
   const [status, setStatus] = useState<CourseSubject['status']>(record?.status ?? 'active');
   const options = (labels: Record<string, string>) => Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>);
-  const input = 'block w-full rounded border bg-transparent p-2';
+  const input = 'bk-input';
   const [validationError, setValidationError] = useState('');
   return <form id="course-registration" className="course-sheet p-4"
     onChange={() => setValidationError('')}
@@ -230,22 +253,22 @@ function CourseForm({ catalog, record, busy, failure, onSubmit, onCancel }: {
       setValidationError(message);
     }}
     onSubmit={event => { setValidationError(''); onSubmit(event); }}>
-    <fieldset disabled={busy} className="space-y-3">
-      <legend className="font-semibold">{record ? '수강 기록 수정' : '새 강의 등록'}</legend>
-      <p className="course-muted text-sm">강의명·연도·학기는 필수입니다.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-      <label className="block">강의명<input className={input} name="title" required pattern={String.raw`.*\S.*`} maxLength={120} defaultValue={record?.title} /></label>
-      <label className="block">수강 연도<input className={input} name="year" type="number" required min={1900} max={2200} defaultValue={record?.year ?? kstYear()} /></label>
-      <label className="block">수강 학기<select className={input} name="term" required defaultValue={record?.term ?? ''}><option value="" disabled>학기 선택</option>{options(TERMS)}</select></label>
-      <label className="block">수강 상태<select className={input} name="status" value={status} onChange={event => setStatus(event.target.value as CourseSubject['status'])}>{options(STATUSES)}</select></label>
-      <label className="block">학점<input className={input} name="credits" type="number" min={0} max={30} step="any" defaultValue={record?.credits} /></label>
-      <label className="block">강의 구분<select className={input} name="category" defaultValue={record?.category ?? ''}><option value="">미선택</option>{options(CATEGORIES)}</select></label>
-      <label className="block">과목 코드<input className={input} name="code" maxLength={80} defaultValue={record?.code} /></label>
+    <fieldset disabled={busy} className="bk-form">
+      <legend className="course-form-title">{record ? '수강 기록 수정' : '새 강의 등록'}</legend>
+      <p className="bk-form-note">강의명·연도·학기는 필수입니다.</p>
+      <div className="bk-form-grid">
+      <label>강의명<input className={input} name="title" required pattern={String.raw`.*\S.*`} maxLength={120} defaultValue={record?.title} /></label>
+      <label>수강 연도<input className={input} name="year" type="number" required min={1900} max={2200} defaultValue={record?.year ?? kstYear()} /></label>
+      <label>수강 학기<select className={input} name="term" required defaultValue={record?.term ?? ''}><option value="" disabled>학기 선택</option>{options(TERMS)}</select></label>
+      <label>수강 상태<select className={input} name="status" value={status} onChange={event => setStatus(event.target.value as CourseSubject['status'])}>{options(STATUSES)}</select></label>
+      <label>학점<input className={input} name="credits" type="number" min={0} max={30} step="any" defaultValue={record?.credits} /></label>
+      <label>강의 구분<select className={input} name="category" defaultValue={record?.category ?? ''}><option value="">미선택</option>{options(CATEGORIES)}</select></label>
+      <label>과목 코드<input className={input} name="code" maxLength={80} defaultValue={record?.code} /></label>
       </div>
       <CourseProfessorPicker catalog={catalog} record={record} status={status} />
-      <label className="block">개인 메모<textarea className={input} name="memo" maxLength={500} defaultValue={record?.memo} /></label>
-      {(validationError || failure) && <p role="alert" className="text-sm text-red-800">{validationError || failure}</p>}
-      <div className="flex gap-2"><button className="dex-button" type="submit">{busy ? '저장 중…' : '저장'}</button><button className="dex-button" type="button" onClick={onCancel}>취소</button></div>
+      <label>개인 메모<textarea className={input} name="memo" maxLength={500} defaultValue={record?.memo} /></label>
+      {(validationError || failure) && <p role="alert" className="course-form-error">{validationError || failure}</p>}
+      <div className="bk-form-actions"><button className="dex-button" type="submit">{busy ? '저장 중…' : '저장'}</button><button className="dex-button dex-button--quiet" type="button" onClick={onCancel}>취소</button></div>
     </fieldset>
   </form>;
 }
