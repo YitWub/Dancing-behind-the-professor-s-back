@@ -14,6 +14,9 @@ import { kstToday } from '@/lib/datetime';
 import { CAFETERIA_NAMES, MEAL_TIME_NAMES } from '@/lib/dex/meal/catalog';
 import { MealPhoto } from './MealPhoto';
 import { EditionCollectionCard } from '@/components/dex/common/EditionCollectionCard';
+import { DexPageHeader } from '@/components/dex/common/DexPageHeader';
+import { MealTcgCard } from './MealTcgCard';
+import { MealCardBack } from './MealCardBack';
 import { splitMenuLabel } from '@/lib/dex/meal/presentation';
 import { mealPersonalCards } from '@/lib/dex/meal/game';
 import { mealGrade } from '@/lib/dex/game/exp';
@@ -70,12 +73,14 @@ export function MealEntryDetail({entryId,initialExperienceId}:{entryId:string;in
   const [saved,setSaved]=useState<MealExperience|null>(null);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
+  const [face,setFace]=useState<'front'|'back'>('front');
   const guard=useRef({dirty:false,busy:false});
   const reportGuard=useCallback((state:{dirty:boolean;busy:boolean})=>{guard.current=state;},[]);
   const focusRef=useRef<HTMLElement>(null);
   useEffect(()=>{if(selectedId){focusRef.current?.focus({preventScroll:true});focusRef.current?.scrollIntoView({block:'start'});}},[selectedId]);
   const router=useRouter();
-  const menu=data?buildMealCollection(data).menus.find(m=>m.entryIds.includes(entryId)):null;
+  const collection=data?buildMealCollection(data):null;
+  const menu=collection?.menus.find(m=>m.entryIds.includes(entryId))??null;
   const selected=menu?.cards.find(c=>c.experience.id===selectedId)??menu?.representative??null;
   const personal=data&&menu?mealPersonalCards(data).find(c=>c.dishId===menu.dishId):null;
   const grade=menu?mealGrade(menu.dishId,menu.cards.map(c=>c.experience)):undefined;
@@ -92,11 +97,36 @@ export function MealEntryDetail({entryId,initialExperienceId}:{entryId:string;in
   if(!menu||!data)return <Card className="p-5"><p>이 브라우저에 해당 메뉴가 없습니다.</p><Link href="/dex/meal/collection">수집 목록으로</Link></Card>;
   const shownCards=menu.cards.slice(0,limit);
   if(selected&&!shownCards.some(item=>item.card.id===selected.card.id))shownCards.unshift(selected);
-  return <div className="dex-meal-detail space-y-5">
-    <Link href="/dex/meal/collection" className="dex-back" onClick={event=>{if(!canLeave())event.preventDefault();}}>← 메뉴 도감 · 카드 앨범</Link>
+  const menuIndex=collection?collection.menus.findIndex(item=>item.dishId===menu.dishId):-1;
+  const ratings=menu.cards.flatMap(item=>item.experience.rating===null?[]:[item.experience.rating as number]);
+  const hp=ratings.length?Math.round((ratings.reduce((sum,value)=>sum+value,0)/ratings.length)*20):null;
+
+  return <div className="dex-meal-detail bk-screen">
+    <DexPageHeader backHref="/dex/meal/collection" title={splitMenuLabel(menu.name).title}
+      summary={`${String(menuIndex+1).padStart(3,'0')} / ${collection?.menus.length??0} · 보유 카드 ${menu.cards.length}장`}
+      onBack={event=>{if(!canLeave())event.preventDefault();}}/>
     <h2 className="sr-only">{splitMenuLabel(menu.name).title} 카드 상세</h2>
-    <section ref={focusRef} tabIndex={-1} className="dex-card-detail-hero dex-detail-focus" aria-label="선택 카드와 식사 평가">
-      <div className="dex-detail-feature"><EditionCollectionCard name={menu.name} grade={grade} rating={saved?.id===selected?.experience.id?saved?.rating:selected?.experience.rating} acquiredOn={selected?kstToday(new Date(selected.card.acquiredAt)):menu.firstCollectedOn}/></div>
+
+    {/* 앞면·뒷면 한 장 — Figma 160:665. 뒷면은 전부 내가 남긴 기록이다. */}
+    <section className="bk-detail" aria-label="카드 앞면과 뒷면">
+      <p className="bk-face-label">{face==='front'?'앞면 · 카드':'뒷면 · 내 기록'}</p>
+      <div className="bk-flip-stage">
+        <div className="bk-flip-card" data-face={face}>
+          <div className="bk-flip-face" aria-hidden={face==='back'}>
+            <MealTcgCard name={menu.name} grade={grade} ratings={ratings} visits={menu.cards.length}
+              acquiredOn={menu.firstCollectedOn} index={menuIndex} total={collection?.menus.length??0}/>
+          </div>
+          <div className="bk-flip-face bk-flip-face--back" aria-hidden={face==='front'}>
+            <MealCardBack experiences={menu.cards.map(item=>item.experience)} hp={hp}/>
+          </div>
+        </div>
+      </div>
+      <button type="button" className="bk-flip-button" onClick={()=>setFace(value=>value==='front'?'back':'front')}>
+        <b aria-hidden="true">↻</b>{face==='front'?'뒤집어 내 기록 보기':'앞면 카드 보기'}
+      </button>
+    </section>
+
+    <section ref={focusRef} tabIndex={-1} className="dex-detail-focus" aria-label="선택한 식사 평가">
       <div className="dex-detail-rating">{selected?<ExperienceEditor key={selected.experience.id} experience={selected.experience} management={management} onSaved={setSaved} onChanged={reload} onDeleted={deleted} onGuardChange={reportGuard}/>:<Card className="p-5"><h3>다음 한 끼를 기다려요</h3><p>메뉴 등록은 남아 있지만 식사 기록이 없어 아직 평가할 수 없어요.</p></Card>}</div>
     </section>
     {message?<p role="status">{message}</p>:null}

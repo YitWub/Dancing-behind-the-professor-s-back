@@ -50,19 +50,39 @@ function NumericField({ name, label, value, integer = false }: { name: string; l
 export function RelativeFields({ relative }: { relative?: CourseRelativeData }) {
   const [selection, setSelection] = useState(relative?.preset ?? (relative?.policy ? 'legacy' : 'unknown'));
   const preset = isRelativePreset(selection) ? ericaPreset(selection) : undefined;
-  return <fieldset className="space-y-2 rounded border p-3">
+  return <fieldset className="course-policy-settings">
     <legend>상대평가 설정</legend>
-    <label>성적 평가 유형<select className={input} name="relativePreset" value={selection} onChange={event => {
-      const next = event.target.value;
-      if (next === 'legacy' || isRelativePreset(next)) setSelection(next);
-    }}>
-      <option value="unknown">유형을 아직 몰라요</option>
-      {relative?.policy && <option value="legacy">이전 직접 입력 설정 유지</option>}
-      {Object.entries(ERICA_RELATIVE_PRESETS).map(([id, item]) => <option value={id} key={id}>{item.label}</option>)}
-    </select></label>
-    {preset && <p>{preset.label} · A계열 최대 {preset.aCap}%, A+B계열 최대 {preset.abCap}%</p>}
-    {relative?.policy && <p className="course-muted text-sm">이전 직접 입력값은 보존됩니다. 유형을 선택해 저장하면 선택한 기준을 적용해요.</p>}
-    <p className="course-muted text-sm">해당 학기의 강좌 안내에서 유형을 확인해 주세요. <a className="underline" href={ERICA_POLICY_SOURCE} target="_blank" rel="noreferrer">평가 기준 확인</a></p>
+    {/* Figma 설정 탭 160:1195~160:1214 — 공식 프리셋을 카드로 고른다. */}
+    <p className="course-policy-head"><b>ERICA 공식 기준</b><span className="course-policy-badge">공식 프리셋</span></p>
+    <div className="course-preset-list">
+      <label className="course-preset" data-selected={selection === 'unknown' ? '' : undefined}>
+        <input type="radio" name="relativePreset" value="unknown" checked={selection === 'unknown'} onChange={() => setSelection('unknown')}/>
+        <b>유형을 아직 몰라요</b><em>강좌 안내에서 확인한 뒤 고르면 돼요</em>
+      </label>
+      {Object.entries(ERICA_RELATIVE_PRESETS).map(([id, item]) => <label key={id} className="course-preset" data-selected={selection === id ? '' : undefined}>
+        <input type="radio" name="relativePreset" value={id} checked={selection === id} onChange={() => setSelection(id as typeof selection)}/>
+        <b>{item.label}</b><em>A 계열 최대 {item.aCap}%<br/>A+B 계열 최대 {item.abCap}%</em>
+        {selection === id && <span className="course-preset-mark">선택됨</span>}
+      </label>)}
+    </div>
+
+    {/* 상한은 배분 한도일 뿐 개인 확률이 아니다 — 시안 160:1215 의 경고를 그대로 옮긴다. */}
+    <div className="course-policy-caution">
+      <b>이 비율은 ‘상한’이지 내 확률이 아니에요</b>
+      <ul>
+        <li>학교가 정한 배분 상한이며 실제 부여 비율과 다를 수 있어요</li>
+        <li>학기·강좌에 따라 예외가 있어 모든 과목에 같게 적용하지 않아요</li>
+        <li>A+와 A0으로 임의 분할하지 않아요</li>
+      </ul>
+      <small>출처 · <a href={ERICA_POLICY_SOURCE} target="_blank" rel="noreferrer">{ERICA_POLICY_SOURCE.replace('https://', '')}</a></small>
+    </div>
+
+    {relative?.policy && <label className="course-policy-legacy" data-selected={selection === 'legacy' ? '' : undefined}>
+      <span><b>교수님이 다른 기준을 안내했다면</b><em>직접 입력한 기준이 공식 프리셋보다 우선 적용돼요</em></span>
+      <input type="radio" name="relativePreset" value="legacy" checked={selection === 'legacy'} onChange={() => setSelection('legacy')}/>
+      <i aria-hidden="true"/>
+    </label>}
+    {preset && <p className="course-muted text-sm">{preset.label} · A계열 최대 {preset.aCap}%, A+B계열 최대 {preset.abCap}%</p>}
     <div className="grid gap-2 sm:grid-cols-2">
       <NumericField name="enrollment" label="수강인원 (선택)" value={relative?.enrollment} integer />
       <NumericField name="overallRank" label="현재 공개된 종합 등수 (선택)" value={relative?.overallRank?.rank} integer />

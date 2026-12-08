@@ -6,6 +6,7 @@ import { validateCourseGrade } from '@/lib/dex/core/validation';
 import { ASSESSMENT_NAMES, GRADING_METHODS, SCORE_STATES, assessmentWeight, confirmedScore } from '@/lib/dex/course/grade-record';
 import type { CourseAssessment, CourseGradeRecord } from '@/lib/dex/course/grade-record';
 import type { CourseEntry } from '@/lib/dex/course/course';
+import { GRADE_CUTOFFS } from '@/lib/grade/grading-policy';
 
 type DraftItem = Omit<CourseAssessment, 'weightPercent' | 'maxScore' | 'result'> & {
   weight: string; max: string; score: string; status: CourseAssessment['result']['status'];
@@ -80,9 +81,18 @@ export function CourseGradePanel({ entry, busy, onSave }: {
     </p>}
     {draft ? <form onSubmit={event => { event.preventDefault(); if (!busy) void save(draft, new FormData(event.currentTarget)); }}>
       <fieldset disabled={busy} className="space-y-3">
-        <label className="block">평가 방식<select className={input} value={draft.method} onChange={event => setDraft({ ...draft, method: event.target.value as Draft['method'] })}>
-          {Object.entries(GRADING_METHODS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
+        {/* 평가 방식 — Figma 설정 탭 160:1186~160:1193 의 칩 */}
+        <fieldset className="course-method-chips">
+          <legend>평가 방식</legend>
+          {Object.entries(GRADING_METHODS).map(([key, label]) => <label key={key} data-selected={draft.method === key ? '' : undefined}>
+            <input type="radio" name="course-grading-method" value={key} checked={draft.method === key}
+              onChange={() => setDraft({ ...draft, method: key as Draft['method'] })}/>{label}
+          </label>)}
+        </fieldset>
+        <p className="course-absolute-preview">
+          <b>{draft.method === 'absolute' ? '절대평가 기준' : '절대평가를 고르면'}</b>
+          <span>{Object.entries(GRADE_CUTOFFS).map(([grade, cut]) => `${grade} ${cut}`).join(' · ')}</span>
+        </p>
         <div hidden={draft.method !== 'relative'}><RelativeFields relative={draft.entry.subject.gradeRecord?.relative} /></div>
         <datalist id="course-assessment-names">{ASSESSMENT_NAMES.map(name => <option key={name} value={name} />)}</datalist>
         {draft.items.map((item, index) => <fieldset key={item.id} className="space-y-2 rounded border p-3">
@@ -109,12 +119,33 @@ export function CourseGradePanel({ entry, busy, onSave }: {
           <button type="button" className="dex-button" onClick={() => { setDraft(undefined); setError(''); }}>취소</button>
         </div>
       </fieldset>
-    </form> : record && <details className="course-disclosure">
-      <summary>입력한 성적 <span>{record.assessments.length}개</span></summary>
-      <ul className="course-score-list">{record.assessments.map(item => {
+    </form> : record && <div className="course-record-tab">
+      <p className="course-weight-band" data-complete={total === 100 ? '' : undefined}>
+        <b>반영비율 합계 {Number.isFinite(total) ? `${total}%` : '확인 필요'}</b>
+        <span>{total === 100 ? '설정 완료 · HP 계산 가능' : total > 100 ? '100% 초과 · 확인이 필요해요' : '남은 비율 ' + (100 - total) + '%'}</span>
+      </p>
+
+      <ul className="course-assessment-list">{record.assessments.map(item => {
         const score = confirmedScore(item.result);
-        return <li key={item.id}><strong>{item.name}</strong><span>{item.weightPercent}%</span><span>{score === undefined ? SCORE_STATES[item.result.status] : `${score} / ${item.maxScore}점`}</span></li>;
+        // 환산 점수 = 실제 점수 ÷ 만점 × 반영비율. 확정 전에는 미확보 비율만 보여 준다.
+        const converted = score === undefined || !(item.maxScore > 0) ? undefined
+          : Math.round((score / item.maxScore) * item.weightPercent * 10) / 10;
+        const fill = converted === undefined ? 0 : Math.max(0, Math.min(100, (converted / item.weightPercent) * 100));
+        return <li key={item.id} className="course-assessment-card" data-settled={score === undefined ? undefined : ''}>
+          <strong>{item.name}</strong>
+          <em>반영 {item.weightPercent}%</em>
+          <span className="course-assessment-state" data-settled={score === undefined ? undefined : ''}>{SCORE_STATES[item.result.status]}</span>
+          <span className="course-assessment-score" data-settled={score === undefined ? undefined : ''}>
+            {score === undefined ? '점수 미입력' : `${score} / ${item.maxScore}`}
+          </span>
+          <span className="course-assessment-bar" aria-hidden="true"><i style={{ width: `${fill}%` }} data-settled={score === undefined ? undefined : ''}/></span>
+          <small>{converted === undefined ? `환산 대기 · 미확보 ${item.weightPercent}%` : `환산 ${converted}점`}</small>
+        </li>;
       })}</ul>
+
+      <p className="course-save-hint">입력하면 바로 저장돼요 · 예측과 목표는 기록을 바꾸지 않아요</p>
+      <button type="button" className="course-add-assessment" disabled={busy} onClick={start}>＋ 평가항목 추가</button>
+
       {record.method === 'relative' && <details className="course-disclosure"><summary>상대평가 상세</summary><CourseRelativePanel record={record} sameCohort={sameCohort} onSameCohort={value => setConfirmedCohort(value ? cohortKey : undefined)} /></details>}
       <div className="course-detail-actions">
         {canResetRelative && <button type="button" className="course-detail-action course-danger" disabled={busy} onClick={() => {
@@ -130,6 +161,6 @@ export function CourseGradePanel({ entry, busy, onSave }: {
           if (window.confirm('이 수강 기록의 평가항목과 점수를 초기화할까요?')) void onSave(entry);
         }}>성적 초기화</button>
       </div>
-    </details>}
+    </div>}
   </section>;
 }
