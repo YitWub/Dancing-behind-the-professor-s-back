@@ -7,6 +7,7 @@ import { ASSESSMENT_NAMES, GRADING_METHODS, SCORE_STATES, assessmentWeight, conf
 import type { CourseAssessment, CourseGradeRecord } from '@/lib/dex/course/grade-record';
 import type { CourseEntry } from '@/lib/dex/course/course';
 import { GRADE_CUTOFFS } from '@/lib/grade/grading-policy';
+import Link from 'next/link';
 
 type DraftItem = Omit<CourseAssessment, 'weightPercent' | 'maxScore' | 'result'> & {
   weight: string; max: string; score: string; status: CourseAssessment['result']['status'];
@@ -164,6 +165,11 @@ export function CourseGradePanel({ entry, busy, onSave, view = 'record' }: {
       })}</ul>
 
       <p className="course-save-hint">입력하면 바로 저장돼요 · 예측과 목표는 기록을 바꾸지 않아요</p>
+      {/* 시안 160:1131 의 결석·지각 카운터는 출석 기록 모델이 없어 준비 중으로 보낸다. */}
+      <Link href="/dex/soon?feature=attendance&from=/dex/course" className="course-soon-row">
+        <span><b>출석 기록</b><em>결석·지각을 세어 환산하는 기능</em></span>
+        <span className="course-soon-badge">준비 중</span>
+      </Link>
       <button type="button" className="course-add-assessment" disabled={busy} onClick={start}>＋ 평가항목 추가</button>
 
       {record.method === 'relative' && <details className="course-disclosure"><summary>상대평가 상세</summary><CourseRelativePanel record={record} sameCohort={sameCohort} onSameCohort={value => setConfirmedCohort(value ? cohortKey : undefined)} /></details>}

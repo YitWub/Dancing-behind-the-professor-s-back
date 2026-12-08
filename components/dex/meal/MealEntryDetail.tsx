@@ -112,11 +112,11 @@ export function MealEntryDetail({entryId,initialExperienceId}:{entryId:string;in
       <p className="bk-face-label">{face==='front'?'앞면 · 카드':'뒷면 · 내 기록'}</p>
       <div className="bk-flip-stage">
         <div className="bk-flip-card" data-face={face}>
-          <div className="bk-flip-face" aria-hidden={face==='back'}>
+          <div className="bk-flip-face" aria-hidden={face==='back'} inert={face==='back'}>
             <MealTcgCard name={menu.name} grade={grade} ratings={ratings} visits={menu.cards.length}
               acquiredOn={menu.firstCollectedOn} index={menuIndex} total={collection?.menus.length??0}/>
           </div>
-          <div className="bk-flip-face bk-flip-face--back" aria-hidden={face==='front'}>
+          <div className="bk-flip-face bk-flip-face--back" aria-hidden={face==='front'} inert={face==='front'}>
             <MealCardBack experiences={menu.cards.map(item=>item.experience)} hp={hp}/>
           </div>
         </div>

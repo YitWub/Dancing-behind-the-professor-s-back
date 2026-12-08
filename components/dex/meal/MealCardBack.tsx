@@ -1,11 +1,12 @@
 'use client';
+import Link from 'next/link';
 import { MEAL_TIME_NAMES } from '@/lib/dex/meal/catalog';
 import type { MealExperience } from '@/lib/dex/meal/collection';
 
 /**
  * Figma BOKAK 카드 상세 (160:698) 카드 뒷면 — 내 기록.
  * 앞면이 메뉴의 공개 정보라면 뒷면은 전부 내가 남긴 기록이다.
- * 사진은 식단 원문 스냅샷만 쓴다. 시안의 '＋ 사진 추가' 칸은 아직 업로드 기능이 없어 넣지 않는다.
+ * 사진은 식단 원문 스냅샷만 쓴다. 시안의 '＋ 사진 추가' 칸은 업로드 기능이 없어 준비 중 화면으로 보낸다.
  */
 const MAX_VISITS = 3;
 const MAX_PHOTOS = 3;
@@ -45,16 +46,16 @@ export function MealCardBack({ experiences, hp }: { experiences: readonly MealEx
       <span className="bk-back-label">한 줄 메모</span>
       <p className="bk-back-memo">{memo ? `“${memo}”` : '남긴 메모가 없어요.'}</p>
 
-      {photos.length ? <>
-        <span className="bk-back-label">사진</span>
-        <span className="bk-back-photos">
-          {photos.map(url => <figure key={url}>
-            {/* 원본/로컬 URL 이 섞여 있어 next/image 대신 기본 img 를 쓴다. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={url} alt="" loading="lazy"/>
-          </figure>)}
-        </span>
-      </> : null}
+      <span className="bk-back-label">사진</span>
+      <span className="bk-back-photos">
+        {photos.map(url => <figure key={url}>
+          {/* 원본/로컬 URL 이 섞여 있어 next/image 대신 기본 img 를 쓴다. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt="" loading="lazy"/>
+        </figure>)}
+        <Link href="/dex/soon?feature=meal-photo&from=/dex/meal/collection" className="bk-back-photo-add"
+          aria-label="사진 추가 — 준비 중">＋</Link>
+      </span>
 
       <p className="bk-back-note">
         맛지수 = 별점 평균 × 20 → HP {hp ?? '—'}<br/>

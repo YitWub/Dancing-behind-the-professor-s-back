@@ -482,3 +482,40 @@
   background: var(--bk-surface); color: var(--bk-primary); font-weight: 700;
   box-shadow: 0 1px 1.5px color-mix(in srgb, var(--bk-ink) 12%, transparent);
 }
+
+/* 등록 폼의 반영비율 입력 — 시안 462:4 기준 */
+.course-weight-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.course-weight-rows li { display: grid; grid-template-columns: minmax(0, 1fr) 104px 36px; gap: 8px; align-items: center; }
+.course-weight-value { position: relative; display: block; }
+.course-weight-value input { padding-right: 28px; text-align: right; }
+.course-weight-value i {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  font-style: normal; font-size: 11px; font-weight: 700; color: var(--bk-ink-soft); pointer-events: none;
+}
+.course-weight-remove {
+  min-width: 36px; min-height: 36px; border-radius: 10px; font-size: 18px; line-height: 1;
+  background: var(--bk-surface); border: 1px solid var(--bk-line); color: var(--bk-ink-soft);
+}
+.course-weight-foot { display: grid; gap: 8px; }
+.course-weight-setup .course-weight-band { margin: 0; }
+.course-weight-band[data-state="done"] { background: var(--bk-primary-tint); border-color: var(--bk-grass-2); }
+.course-weight-band[data-state="done"] b { color: var(--bk-info); }
+.course-weight-band[data-state="over"] { background: var(--bk-accent-tint); border-color: var(--bk-alert); }
+.course-weight-band[data-state="over"] b { color: var(--bk-alert); }
+@media (max-width: 380px) {
+  .course-weight-rows li { grid-template-columns: minmax(0, 1fr) 88px 36px; }
+}
+
+/* 준비 중 자리 — 시안엔 있지만 받쳐 줄 기능이 없는 칸 */
+.course-soon-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-radius: 10px; padding: 11px 13px; text-decoration: none;
+  background: var(--bk-surface); border: 1px dashed var(--bk-line);
+}
+.course-soon-row span:first-child { display: grid; gap: 3px; }
+.course-soon-row b { font-size: 12px; font-weight: 700; color: var(--bk-ink); }
+.course-soon-row em { font-style: normal; font-size: 9px; color: var(--bk-ink-soft); }
+.course-soon-badge {
+  flex: none; border-radius: 11px; padding: 5px 12px; font-size: 9px; font-weight: 700;
+  background: var(--bk-inset); color: var(--bk-ink-soft);
+}

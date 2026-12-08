@@ -869,3 +869,23 @@ dialog.dex-reveal .dex-reveal-close { color: var(--bk-ink-soft); }
 .dex-world .bk-form-note { font-size: 9px; line-height: 1.5; color: var(--bk-ink-soft); }
 .dex-world .bk-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dex-world .bk-form-actions > button { flex: 1; min-width: 120px; min-height: var(--bk-tap-min); border-radius: 12px; font-size: 13px; font-weight: 700; }
+
+/* 준비 중 — Figma 160:1530 */
+.dex-world .bk-soon { display: grid; gap: 16px; align-content: start; }
+.dex-world .bk-soon-card {
+  display: grid; gap: 8px; place-items: center; text-align: center;
+  min-height: 300px; align-content: center; padding: 24px 20px;
+  border-radius: 14px; background: var(--bk-surface);
+  border: 2px dashed var(--bk-board);
+}
+.dex-world .bk-soon-card .bk-soon-mark { margin: 0; font-size: 40px; line-height: 1; font-weight: 700; color: var(--bk-board); }
+.dex-world .bk-soon-card h2 { font-size: 12px; font-weight: 700; color: var(--bk-ink-2); }
+.dex-world .bk-soon-card p:not(.bk-soon-mark) { font-size: 10px; line-height: 1.6; color: var(--bk-ink-soft); max-width: 300px; }
+.dex-world .bk-soon-back { justify-self: center; min-height: var(--bk-tap-min); display: inline-flex; align-items: center; }
+.dex-world .bk-back-photo-add {
+  display: grid; place-items: center; width: 42px; height: 42px;
+  border-radius: var(--bk-radius-slot); border: 1px dashed var(--bk-line);
+  background: var(--bk-inset); color: var(--bk-ink-soft); font-size: 14px; font-weight: 700;
+  text-decoration: none;
+}
+.dex-world .bk-field { display: grid; gap: 6px; font-size: var(--bk-label-size); font-weight: 700; color: var(--bk-ink-soft); }
