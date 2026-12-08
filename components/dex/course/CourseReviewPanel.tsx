@@ -39,8 +39,11 @@ export function CourseReviewPanel({ entry, busy, onSave }: {
     if (await onSave(editing, Object.keys(next).length ? next : undefined)) setEditing(undefined);
   }
 
-  return <section className="space-y-2 border-t pt-3">
-    <h3 className="font-semibold">나의 평가</h3>
+  return <section className="course-detail-section">
+    <header className="course-detail-header">
+      <h3>나의 평가</h3>
+      {!editing && <button type="button" className="course-detail-action" disabled={busy} onClick={() => setEditing(entry)}>{review ? '수정' : '평가 쓰기'}</button>}
+    </header>
     {editing ? <form onSubmit={submit}>
       <fieldset disabled={busy} className="space-y-3">
         <label className="block">한줄평<textarea name="shortReview" className={control} maxLength={300} defaultValue={original?.shortReview} /></label>
@@ -64,22 +67,19 @@ export function CourseReviewPanel({ entry, busy, onSave }: {
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="dex-button">{busy ? '저장 중…' : '평가 저장'}</button>
           <button type="button" className="dex-button" onClick={() => setEditing(undefined)}>취소</button>
+          {original && <button type="button" className="course-detail-action course-danger" onClick={async () => {
+            if (window.confirm('이 강의의 평가를 초기화할까요?') && await onSave(editing)) setEditing(undefined);
+          }}>평가 초기화</button>}
         </div>
       </fieldset>
-    </form> : <>
-      {review ? <>
-        {review.shortReview && <p className="whitespace-pre-wrap break-words">{review.shortReview}</p>}
-        {review.difficulty && <p>체감 난이도 · {DIFFICULTIES[review.difficulty - 1]}</p>}
-        {review.workload && <p>과제량 · {WORKLOADS[review.workload]}</p>}
-        {review.teamProject !== undefined && <p>팀 프로젝트 · {review.teamProject ? '있음' : '없음'}</p>}
-        {!!review.tags?.length && <p>강의 특징 · {review.tags.join(' · ')}</p>}
-      </> : <p>아직 남긴 평가가 없어요.</p>}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="dex-button" disabled={busy} onClick={() => setEditing(entry)}>{review ? '평가 수정' : '나의 평가 작성'}</button>
-        {review && <button type="button" className="dex-button course-danger" disabled={busy} onClick={() => {
-          if (window.confirm('이 강의의 평가를 초기화할까요?')) void onSave(entry);
-        }}>평가 초기화</button>}
-      </div>
+    </form> : review && <>
+      {review.shortReview && <p className="course-review-quote">{review.shortReview}</p>}
+      {(review.difficulty || review.workload || review.teamProject !== undefined) && <dl className="course-facts">
+        {review.difficulty && <div><dt>난이도</dt><dd>{DIFFICULTIES[review.difficulty - 1]}</dd></div>}
+        {review.workload && <div><dt>과제량</dt><dd>{WORKLOADS[review.workload]}</dd></div>}
+        {review.teamProject !== undefined && <div><dt>팀플</dt><dd>{review.teamProject ? '있음' : '없음'}</dd></div>}
+      </dl>}
+      {!!review.tags?.length && <ul className="course-review-tags" aria-label="강의 특징">{review.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>}
     </>}
   </section>;
 }

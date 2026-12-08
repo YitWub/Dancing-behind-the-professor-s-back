@@ -83,3 +83,232 @@
 .course-dex progress {
   accent-color: var(--e-accent);
 }
+.course-dex .course-binder .bk-pocket {
+  min-height: 144px;
+}
+
+.course-dex .course-binder .bk-pocket-lip {
+  display: none;
+}
+
+.course-dex .course-tile {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  text-align: left;
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-line);
+  border-radius: 12px;
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--bk-ink) 12%, transparent);
+}
+
+.course-dex .course-tile:hover {
+  border-color: var(--bk-primary);
+  background: var(--bk-bg);
+}
+
+.course-dex .course-tile-title {
+  align-self: start;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.course-dex .course-tile-grade {
+  justify-self: end;
+  color: var(--bk-primary);
+  font-size: clamp(2.6rem, 11vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.course-dex .course-tile-grade[data-available="false"] {
+  color: var(--bk-ink-soft);
+}
+
+.course-dex .course-detail-section {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-line);
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.course-dex .course-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.course-dex .course-detail-header h3 {
+  font-weight: 800;
+}
+
+.course-dex .course-identity h2 {
+  font-size: clamp(1.35rem, 6vw, 1.8rem);
+  font-weight: 800;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.course-dex .course-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--bk-ink-soft);
+  font-size: .875rem;
+}
+
+.course-dex .course-status {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--bk-primary-tint);
+  color: var(--bk-primary);
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.course-dex .course-professor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.course-dex .course-professor-row span,
+.course-dex .course-record-meta dt {
+  display: block;
+  color: var(--bk-ink-soft);
+  font-size: .8rem;
+}
+
+.course-dex .course-professor-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.course-dex .course-record-meta {
+  display: grid;
+  gap: 8px;
+}
+
+.course-dex .course-record-meta dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.course-dex .course-detail-action {
+  padding-inline: 12px;
+  border-radius: 8px;
+  color: var(--bk-primary);
+  font-size: .875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.course-dex .course-detail-action:hover {
+  background: var(--bk-inset);
+}
+
+.course-dex .course-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.course-dex .course-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  border-top: 1px solid var(--bk-line);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.course-dex .course-disclosure > summary span {
+  margin-inline-start: auto;
+  color: var(--bk-ink-soft);
+  font-weight: 400;
+}
+
+.course-dex .course-disclosure > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-inline: auto 4px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+
+.course-dex .course-disclosure > summary:has(span)::after {
+  margin-inline-start: 4px;
+}
+
+.course-dex .course-disclosure[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.course-dex .course-score-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  padding-block: 6px;
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.course-dex .course-score-list span {
+  color: var(--bk-ink-soft);
+}
+
+.course-dex .course-review-quote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.course-dex .course-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(65px, 1fr));
+  gap: 6px;
+}
+
+.course-dex .course-facts > div {
+  padding: 6px;
+  text-align: center;
+  background: var(--bk-inset);
+  border-radius: 8px;
+}
+
+.course-dex .course-facts dt {
+  color: var(--bk-ink-soft);
+  font-size: .75rem;
+}
+
+.course-dex .course-facts dd {
+  font-weight: 700;
+}
+
+.course-dex .course-review-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.course-dex .course-review-tags li {
+  padding: 2px 8px;
+  border: 1px solid var(--bk-line);
+  border-radius: 999px;
+  font-size: .8rem;
+}

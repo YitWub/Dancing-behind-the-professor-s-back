@@ -44,7 +44,7 @@ export function CourseCollection({ entries, progress, busy, onSelect, onCreate }
   const visible = chip === 'all' ? matched : matched.filter(entry => chipOf(entry) === chip);
   const counts = entries.reduce((acc, entry) => { acc[chipOf(entry)] += 1; return acc; }, { check: 0, goal: 0, done: 0 });
 
-  return <div className="bk-screen">
+  return <div className="bk-screen course-binder">
     <h2 ref={heading} tabIndex={-1} className="sr-only">강의 카드 바인더</h2>
 
     <div className="bk-chip-row" role="group" aria-label="강의 분류">
@@ -58,7 +58,7 @@ export function CourseCollection({ entries, progress, busy, onSelect, onCreate }
         <CourseTcgCard key={id} subject={subject} busy={busy} onOpen={() => onSelect(id)} />)}
       emptySlot={onCreate
         ? <button type="button" className="bk-pocket-add" onClick={onCreate}>
-            <b aria-hidden="true">＋</b>과목 추가<span>과목명 · 학점 ·<br/>평가 방식 · 비율</span>
+            <b aria-hidden="true">＋</b>과목 추가
           </button>
         : undefined}
     /> : <div className="bk-empty">

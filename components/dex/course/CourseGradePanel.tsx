@@ -1,8 +1,6 @@
 'use client';
 
 import { CourseRelativePanel, RelativeFields, StatisticsFields, readRelative, readStatistics } from './CourseRelativePanel';
-import { CourseGradeSimulation } from './CourseGradeSimulation';
-import { CourseGradeBalance } from './CourseGradeBalance';
 import { useState } from 'react';
 import { validateCourseGrade } from '@/lib/dex/core/validation';
 import { ASSESSMENT_NAMES, GRADING_METHODS, SCORE_STATES, assessmentWeight, confirmedScore } from '@/lib/dex/course/grade-record';
@@ -28,11 +26,7 @@ export function CourseGradePanel({ entry, busy, onSave }: {
   const cohortKey = JSON.stringify(record?.relative);
   const [confirmedCohort, setConfirmedCohort] = useState<string>();
   const sameCohort = confirmedCohort !== undefined && confirmedCohort === cohortKey;
-  const simulationRecord = record && {
-    method: record.method,
-    assessments: record.assessments.map(({ id, name, weightPercent, maxScore, result }) =>
-      ({ id, name, weightPercent, maxScore, result })),
-  };
+  const canResetRelative = record?.method === 'relative' && (record.relative || record.assessments.some(item => item.statistics));
   const [draft, setDraft] = useState<Draft>();
   const [error, setError] = useState('');
   function start() {
@@ -76,17 +70,14 @@ export function CourseGradePanel({ entry, busy, onSave }: {
   const total = assessmentWeight(draft
     ? draft.items.map(item => ({ weightPercent: Number(item.weight) }))
     : record?.assessments ?? []);
-  return <section className="space-y-2 border-t pt-3">
-    <h3 className="font-semibold">성적 예측기</h3>
-    <div hidden={!!draft}>
-      {record && simulationRecord
-        ? <CourseGradeSimulation key={JSON.stringify(simulationRecord)} record={record} onEdit={start} busy={busy} sameCohort={sameCohort} />
-        : <div className="course-sheet p-3"><p>시험, 과제, 출석 등의 반영비율을 합계 100%로 입력하면 확보점수와 받을 수 있는 최종점수 범위를 볼 수 있어요.</p></div>}
-    </div>
-    {draft && <p aria-live="polite">반영비율 합계 {Number.isFinite(total) ? `${total}%` : '확인 필요'} · {
-      total === 100 ? '시뮬레이션 가능' : total > 100 ? '100% 초과 · 저장할 수 없어요.'
-        : '합계를 100%로 맞추면 최종점수를 계산할 수 있어요.'
-    }</p>}
+  return <section className="course-detail-section">
+    <header className="course-detail-header">
+      <h3>성적 기록</h3>
+      {!draft && <button type="button" className="course-detail-action" disabled={busy} onClick={start}>{record ? '수정' : '성적 입력'}</button>}
+    </header>
+    {draft && <p aria-live="polite">반영비율 {Number.isFinite(total) ? `${total}% / 100%` : '확인 필요'}
+      {total > 100 && ' · 100% 초과'}
+    </p>}
     {draft ? <form onSubmit={event => { event.preventDefault(); if (!busy) void save(draft, new FormData(event.currentTarget)); }}>
       <fieldset disabled={busy} className="space-y-3">
         <label className="block">평가 방식<select className={input} value={draft.method} onChange={event => setDraft({ ...draft, method: event.target.value as Draft['method'] })}>
@@ -118,20 +109,15 @@ export function CourseGradePanel({ entry, busy, onSave }: {
           <button type="button" className="dex-button" onClick={() => { setDraft(undefined); setError(''); }}>취소</button>
         </div>
       </fieldset>
-    </form> : <>
-      {record && <details>
-        <summary className="cursor-pointer">현재 성적 · 평가항목과 실제 점수</summary>
-        <CourseGradeBalance record={record} />
-        <p>평가 방식 · {GRADING_METHODS[record.method]}</p>
-        <ul className="space-y-1 break-words">{record.assessments.map(item => {
-          const score = confirmedScore(item.result);
-          return <li key={item.id}>{item.name} · {item.weightPercent}% · {SCORE_STATES[item.result.status]}{score === undefined ? ' · 만점 ' + item.maxScore + '점' : ' · ' + score + '/' + item.maxScore + '점'}</li>;
-        })}</ul>
-      </details>}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="dex-button" disabled={busy} onClick={start}>{record ? '성적 수정' : '평가 항목 입력'}</button>
-        {record?.method === 'relative' && (record.relative || record.assessments.some(item => item.statistics)) &&
-          <button type="button" className="dex-button course-danger" disabled={busy} onClick={() => {
+    </form> : record && <details className="course-disclosure">
+      <summary>입력한 성적 <span>{record.assessments.length}개</span></summary>
+      <ul className="course-score-list">{record.assessments.map(item => {
+        const score = confirmedScore(item.result);
+        return <li key={item.id}><strong>{item.name}</strong><span>{item.weightPercent}%</span><span>{score === undefined ? SCORE_STATES[item.result.status] : `${score} / ${item.maxScore}점`}</span></li>;
+      })}</ul>
+      {record.method === 'relative' && <details className="course-disclosure"><summary>상대평가 상세</summary><CourseRelativePanel record={record} sameCohort={sameCohort} onSameCohort={value => setConfirmedCohort(value ? cohortKey : undefined)} /></details>}
+      <div className="course-detail-actions">
+        {canResetRelative && <button type="button" className="course-detail-action course-danger" disabled={busy} onClick={() => {
             if (!window.confirm('상대평가 통계와 정책만 초기화할까요?')) return;
             const assessments = record.assessments.map(item => {
               const clean = { ...item };
@@ -140,13 +126,10 @@ export function CourseGradePanel({ entry, busy, onSave }: {
             });
             void onSave(entry, { method: record.method, assessments });
           }}>상대평가 정보 초기화</button>}
-        {record && <button type="button" className="dex-button course-danger" disabled={busy} onClick={() => {
+        <button type="button" className="course-detail-action course-danger" disabled={busy} onClick={() => {
           if (window.confirm('이 수강 기록의 평가항목과 점수를 초기화할까요?')) void onSave(entry);
-        }}>성적 초기화</button>}
+        }}>성적 초기화</button>
       </div>
-    </>}
-    <div hidden={!!draft} className="space-y-2">
-      {record?.method === 'relative' && <details><summary className="cursor-pointer">분석 근거 자세히 보기</summary><CourseRelativePanel record={record} sameCohort={sameCohort} onSameCohort={value => setConfirmedCohort(value ? cohortKey : undefined)} /></details>}
-    </div>
+    </details>}
   </section>;
 }

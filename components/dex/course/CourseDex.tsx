@@ -166,27 +166,37 @@ export function CourseDex({ catalog, initialEntryId, initiallyAdding = false }: 
       <p role="status" className="course-notice">{notice}</p>
       {mode === 'create' || (mode === 'edit' && selected) ?
         <CourseForm catalog={[...faculty.values()]} key={selected?.id ?? 'new'} record={mode === 'edit' ? selected?.subject : undefined} busy={busy} failure={failure} onSubmit={save} onCancel={() => navigate(selectedId)} />
-        : selected && <article ref={detail} tabIndex={-1} aria-label="강의 상세" className="course-sheet space-y-3 p-4">
-          <h2 className="break-words text-xl font-semibold">{selected.subject.title}</h2>
-          <p>{selected.subject.year}년 {TERMS[selected.subject.term]} · {STATUSES[selected.subject.status]}</p>
-          <CourseCompletion status={selected.subject.status} />
-          <dl className="space-y-1">
-            {selected.subject.professor && <div><dt>교수명</dt><dd>{selected.subject.professor}
-              {selected.subject.professorLink && <>
-                {' · '}{selected.subject.professorLink.faculty.department}
-                {' · '}<Link className="dex-back" href={'/dex/professor?professor=' + encodeURIComponent(selected.subject.professorLink.faculty.professorId)}>교수도감 보기 ↗</Link>
-                <p>{selected.subject.professorLink.cardId ? '교수 카드에 수강 기록 연결됨' : '교수 정보 선택됨'}</p>
-              </>}
-            </dd></div>}
-            {selected.subject.credits !== undefined && <div><dt>학점</dt><dd>{selected.subject.credits}</dd></div>}
-            {selected.subject.category && <div><dt>강의 구분</dt><dd>{CATEGORIES[selected.subject.category]}</dd></div>}
-            {selected.subject.code && <div><dt>과목 코드</dt><dd>{selected.subject.code}</dd></div>}
-            {selected.subject.memo && <div><dt>개인 메모</dt><dd className="whitespace-pre-wrap">{selected.subject.memo}</dd></div>}
-          </dl>
-          <div className="flex gap-2">
-            <button className="dex-button" disabled={busy} onClick={() => navigate(selected.id, 'edit')}>수정</button>
-            <button className="dex-button course-danger" disabled={busy} onClick={() => void remove(selected)}>삭제</button>
-          </div>
+        : selected && <article ref={detail} tabIndex={-1} aria-labelledby="course-detail-title" className="space-y-3">
+          <section className="course-detail-section course-identity">
+            <header className="course-detail-header">
+              <h2 id="course-detail-title">{selected.subject.title}</h2>
+              <button type="button" className="course-detail-action" disabled={busy} onClick={() => navigate(selected.id, 'edit')}>수정</button>
+            </header>
+            <div className="course-identity-meta">
+              <span>{selected.subject.year}년 {TERMS[selected.subject.term]}</span>
+              {selected.subject.status === 'completed'
+                ? <CourseCompletion status={selected.subject.status} />
+                : <span className="course-status">{STATUSES[selected.subject.status]}</span>}
+            </div>
+            {(selected.subject.credits !== undefined || selected.subject.category) && <dl className="course-facts">
+              {selected.subject.credits !== undefined && <div><dt>학점</dt><dd>{selected.subject.credits}</dd></div>}
+              {selected.subject.category && <div><dt>강의 구분</dt><dd>{CATEGORIES[selected.subject.category]}</dd></div>}
+            </dl>}
+            {selected.subject.professor && <div className="course-professor-row">
+              <div><strong>{selected.subject.professor}</strong>
+                {selected.subject.professorLink?.faculty.department && <span>{selected.subject.professorLink.faculty.department}</span>}
+              </div>
+              {selected.subject.professorLink && <Link className="course-detail-action" href={'/dex/professor?professor=' + encodeURIComponent(selected.subject.professorLink.faculty.professorId)}>교수도감 ↗</Link>}
+            </div>}
+            <details className="course-disclosure">
+              <summary>기록 관리</summary>
+              {(selected.subject.code || selected.subject.memo) && <dl className="course-record-meta">
+                {selected.subject.code && <div><dt>과목 코드</dt><dd>{selected.subject.code}</dd></div>}
+                {selected.subject.memo && <div><dt>개인 메모</dt><dd>{selected.subject.memo}</dd></div>}
+              </dl>}
+              <button type="button" className="course-detail-action course-danger" disabled={busy} onClick={() => void remove(selected)}>강의 삭제</button>
+            </details>
+          </section>
           <CourseSummary key={"summary:" + selected.id} subject={selected.subject} />
           <CourseGradePanel key={"grade:" + selected.id} entry={selected} busy={busy} onSave={saveGrade} />
           <CourseReviewPanel key={selected.id} entry={selected} busy={busy} onSave={saveReview} />

@@ -1,6 +1,16 @@
 import type { CourseGradeRecord } from '../grade-record.ts';
 import { calculateTargetRequirement } from './simulation.ts';
 import type { CourseGradeSimulation, GradeScenario } from './simulation.ts';
+import type { CourseGradeBalance } from './balance.ts';
+import { GRADE_CUTOFFS } from '../../../grade/grading-policy.ts';
+
+export function estimateAbsoluteGrade(balance: CourseGradeBalance) {
+  if (!('secured' in balance)) return undefined;
+  const scoredWeight = balance.secured + balance.lost;
+  if (scoredWeight <= 0) return undefined;
+  const score = 100 * balance.secured / scoredWeight;
+  return Object.entries(GRADE_CUTOFFS).find(([, cutoff]) => score + 1e-10 >= cutoff)?.[0] ?? 'F';
+}
 
 export function planCourseTarget(record: CourseGradeRecord, simulation: CourseGradeSimulation, target: number, scenario: GradeScenario = {}) {
   const requirement = calculateTargetRequirement(simulation, target);
